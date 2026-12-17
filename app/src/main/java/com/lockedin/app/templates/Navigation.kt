@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,6 +74,8 @@ import com.lockedin.app.templates.screens.AvancesScreen
 import com.lockedin.app.templates.screens.BienvenidaScreen
 import com.lockedin.app.templates.screens.ComunidadScreen
 import com.lockedin.app.templates.screens.ExplorarScreen
+import com.lockedin.app.templates.screens.FocusScreen
+import com.lockedin.app.templates.screens.WeeklySummaryScreen
 import com.lockedin.app.templates.screens.HomeScreen
 import com.lockedin.app.templates.screens.LoginScreen
 import com.lockedin.app.templates.screens.NotificacionesScreen
@@ -99,6 +102,8 @@ object Routes {
     const val USER = "user/{uid}"
     const val RETO = "reto/{id}?nuevo={nuevo}"
     const val AJUSTES = "ajustes"
+    const val ENFOQUE = "enfoque"
+    const val RESUMEN = "resumen"
 
     val TABS = setOf(INICIO, EXPLORAR, AVANCES, PERFIL)
 }
@@ -159,6 +164,8 @@ class Nav(private val controller: NavHostController) {
 
     fun reto(id: String, nuevo: Boolean = false) = controller.navigate("reto/${Uri.encode(id)}?nuevo=$nuevo")
     fun ajustes() = controller.navigate(Routes.AJUSTES)
+    fun enfoque() = controller.navigate(Routes.ENFOQUE) { launchSingleTop = true }
+    fun resumen() = controller.navigate(Routes.RESUMEN) { launchSingleTop = true }
 
     fun back(fallback: String = Routes.INICIO) {
         if (!controller.popBackStack()) tab(fallback)
@@ -248,6 +255,8 @@ private fun MainScaffold(pendingChallengeId: String?, onChallengeOpened: () -> U
                         RetoScreen(entry.arguments?.getString("id").orEmpty(), nuevo = entry.arguments?.getBoolean("nuevo") == true)
                     }
                     composable(Routes.AJUSTES) { AjustesScreen() }
+                    composable(Routes.ENFOQUE) { FocusScreen() }
+                    composable(Routes.RESUMEN) { WeeklySummaryScreen() }
                 }
             }
             AnimatedVisibility(route in Routes.TABS, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
@@ -282,21 +291,25 @@ private fun FloatingDock(route: String?, onTab: (String) -> Unit, onCreate: () -
             .clip(CircleShape)
             .background(C.dock)
             .border(1.dp, C.line, CircleShape)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        DockItem(route == Routes.INICIO, "Inicio", { onTab(Routes.INICIO) }) { tint -> Icon(Icons.Rounded.Home, null, tint = tint, modifier = Modifier.size(22.dp)) }
-        DockItem(route == Routes.EXPLORAR, "Explorar", { onTab(Routes.EXPLORAR) }) { tint -> Icon(Icons.Rounded.Search, null, tint = tint, modifier = Modifier.size(22.dp)) }
+        // El candado LiN siempre queda al centro: cada lado ocupa la misma mitad aunque una pestaña se expanda.
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            DockItem(route == Routes.INICIO, "Inicio", { onTab(Routes.INICIO) }) { tint -> Icon(Icons.Rounded.Home, null, tint = tint, modifier = Modifier.size(22.dp)) }
+            DockItem(route == Routes.EXPLORAR, "Explorar", { onTab(Routes.EXPLORAR) }) { tint -> Icon(Icons.Rounded.Search, null, tint = tint, modifier = Modifier.size(22.dp)) }
+        }
         Box(
             Modifier.offset(y = (-18).dp).size(58.dp).clip(CircleShape).background(C.accent).border(4.dp, C.bg, CircleShape)
                 .clickable(role = Role.Button, onClick = onCreate).semantics { contentDescription = "Crear" },
             contentAlignment = Alignment.Center,
         ) { LockedInLogo(38.dp, Color.White) }
-        DockItem(route == Routes.AVANCES, "Avances", { onTab(Routes.AVANCES) }) { tint -> Icon(Icons.Rounded.BarChart, null, tint = tint, modifier = Modifier.size(22.dp)) }
-        DockItem(route == Routes.PERFIL, "Perfil", { onTab(Routes.PERFIL) }) { tint ->
-            Box(Modifier.size(26.dp).border(2.dp, if (route == Routes.PERFIL) tint else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-                Avatar(state.profile?.nombre, state.profile?.photoURL, 20.dp)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            DockItem(route == Routes.AVANCES, "Avances", { onTab(Routes.AVANCES) }) { tint -> Icon(Icons.Rounded.BarChart, null, tint = tint, modifier = Modifier.size(22.dp)) }
+            DockItem(route == Routes.PERFIL, "Perfil", { onTab(Routes.PERFIL) }) { tint ->
+                Box(Modifier.size(26.dp).border(2.dp, if (route == Routes.PERFIL) tint else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+                    Avatar(state.profile?.nombre, state.profile?.photoURL, 20.dp)
+                }
             }
         }
     }
@@ -305,15 +318,13 @@ private fun FloatingDock(route: String?, onTab: (String) -> Unit, onCreate: () -
 @Composable
 private fun DockItem(on: Boolean, label: String, onClick: () -> Unit, icon: @Composable (Color) -> Unit) {
     val tint = if (on) C.accentText else C.muted
-    Row(
-        Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(CircleShape).background(if (on) C.accentDeep else Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick).semantics { contentDescription = label }
-            .padding(horizontal = if (on) 14.dp else 0.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    // Ancho fijo (sin texto que se expanda) para que el dock nunca se mueva al cambiar de pestaña.
+    Box(
+        Modifier.size(width = 56.dp, height = 44.dp).clip(CircleShape).background(if (on) C.accentDeep else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick).semantics { contentDescription = label; selected = on },
+        contentAlignment = Alignment.Center,
     ) {
         icon(tint)
-        if (on) Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 

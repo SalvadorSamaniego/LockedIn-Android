@@ -11,5 +11,6 @@ class LockedInApp : Application() {
         super.onCreate()
         if (Db.connect(this)) Session.start()
         MorningQuote.sync(this)
+        com.lockedin.app.reminders.FocusTimer.load(this)
     }
 }

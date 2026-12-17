@@ -67,11 +67,11 @@ class LoginViewModel : ViewModel() {
     }
 }
 
-/** Bienvenida en 3 pasos: propósito, ejes de enfoque y comunidades. */
+/** Bienvenida en 5 pasos: propósito, ejes de enfoque, autoevaluación, comunidades y hora de despertar. */
 class WelcomeViewModel : ViewModel() {
     companion object {
         const val MAX_FOCUS = 3
-        val STEPS = listOf("Propósito", "Ejes", "Comunidades", "Despertar")
+        val STEPS = listOf("Propósito", "Ejes", "Evaluación", "Comunidades", "Despertar")
         /** Opciones de "¿A qué hora despiertas?" (hora, minuto). */
         val WAKE_TIMES = listOf(5 to 0, 5 to 30, 6 to 0, 6 to 30, 7 to 0, 7 to 30, 8 to 0, 8 to 30, 9 to 0, 10 to 0)
         val PURPOSE_IDEAS = listOf(
@@ -96,6 +96,13 @@ class WelcomeViewModel : ViewModel() {
         private set
     /** Hora elegida para la frase de la mañana; null = no contestó (llega a las 7:00). */
     var wake by mutableStateOf<Pair<Int, Int>?>(null)
+    /** "Del 1 al 10, ¿cómo estás en cada área?" (arranca en 5). */
+    var evaluation by mutableStateOf(Axis.entries.associateWith { 5 })
+        private set
+
+    fun setEvaluation(axis: Axis, value: Int) {
+        evaluation = evaluation + (axis to value.coerceIn(1, 10))
+    }
 
     val firstName: String get() = profile?.nombre.orEmpty().trim().split(Regex("\\s+")).firstOrNull().orEmpty()
 
@@ -147,7 +154,7 @@ class WelcomeViewModel : ViewModel() {
             try {
                 Users.completeOnboarding(
                     uid,
-                    if (skip) OnboardingAnswers("", emptyList(), emptyList()) else OnboardingAnswers(proposito, focus, communities),
+                    if (skip) OnboardingAnswers("", emptyList(), emptyList()) else OnboardingAnswers(proposito, focus, communities, evaluation),
                 )
                 // La raíz pasa al inicio en cuanto el perfil marca la bienvenida como completada.
             } catch (e: Exception) {

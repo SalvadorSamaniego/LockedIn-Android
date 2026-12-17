@@ -271,7 +271,7 @@ fun QuoteShareModal(quote: DailyQuote?, onClose: () -> Unit) {
     }
 }
 
-private suspend fun shareImage(context: Context, bitmap: Bitmap, prefix: String = "logro") {
+internal suspend fun shareImage(context: Context, bitmap: Bitmap, prefix: String = "logro") {
     val file = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         File(dir, "$prefix-${System.currentTimeMillis()}.png").also { file ->

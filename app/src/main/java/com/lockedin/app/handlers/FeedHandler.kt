@@ -31,6 +31,13 @@ import kotlinx.coroutines.launch
 
 enum class FeedMode(val label: String) { INICIO("Inicio"), SIGUIENDO("Siguiendo"), DESCUBRIR("Descubrir") }
 
+/** El reto del día sale del eje más bajo entre los que la persona eligió enfocar. */
+fun dailyAxisFor(profile: com.lockedin.app.models.UserProfile?): Axis {
+    val focus = Axis.entries.filter { it.label in profile?.ejesFoco.orEmpty() }
+    val pool = focus.ifEmpty { Axis.entries }
+    return pool.minBy { profile?.pct(it) ?: 0 }
+}
+
 data class DailyChallenge(val title: String, val detail: String)
 
 val DAILY = mapOf(
@@ -112,13 +119,7 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    /** El reto del día sale del eje más bajo entre los que la persona eligió enfocar. */
-    fun dailyAxis(): Axis {
-        val profile = Session.current.profile
-        val focus = Axis.entries.filter { it.label in profile?.ejesFoco.orEmpty() }
-        val pool = focus.ifEmpty { Axis.entries }
-        return pool.minBy { profile?.pct(it) ?: 0 }
-    }
+    fun dailyAxis(): Axis = dailyAxisFor(Session.current.profile)
 
     fun completeDaily() {
         val state = Session.current

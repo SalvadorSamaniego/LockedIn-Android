@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.lockedin.app.auth.Session
+import kotlinx.coroutines.launch
 import com.lockedin.app.handlers.*
 import com.lockedin.app.models.*
 import com.lockedin.app.models.Target
@@ -145,50 +146,6 @@ private fun AxisBars(title: String, percents: Map<Axis, Int>) {
     }
 }
 
-private val activityShades = listOf(Color(0xFF1A1A1A), Color(0xFF2E3A1C), Color(0xFF4F5A2A), Color(0xFF7A8C40), Color(0xFFB4C66A))
-
-/** Calendario del mes actual coloreado por cantidad de actividad. */
-@Composable
-private fun ActivityCalendar(counts: Map<Int, Int>) {
-    val today = java.time.LocalDate.now()
-    val first = today.withDayOfMonth(1)
-    val days = today.lengthOfMonth()
-    val offset = first.dayOfWeek.value - 1 // lunes primero
-    val month = first.format(java.time.format.DateTimeFormatter.ofPattern("LLLL 'de' yyyy", ES_MX)).replaceFirstChar { it.uppercase() }
-    Column(Modifier.fillMaxWidth().card().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Actividad", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(month, color = C.muted, fontSize = 12.sp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            "LMXJVSD".forEach { d -> Text("$d", color = C.faint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
-        }
-        (0 until (offset + days + 6) / 7).forEach { week ->
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                (0 until 7).forEach { col ->
-                    val day = week * 7 + col - offset + 1
-                    if (day < 1 || day > days) {
-                        Spacer(Modifier.weight(1f).height(32.dp))
-                    } else {
-                        val count = counts[day] ?: 0
-                        val shape = RoundedCornerShape(10.dp)
-                        Box(
-                            Modifier.weight(1f).height(32.dp).clip(shape).background(activityShades[minOf(count, 4)])
-                                .border(1.5.dp, if (day == today.dayOfMonth) C.text else Color.Transparent, shape)
-                                .semantics { contentDescription = "Día $day: $count actividades" },
-                            contentAlignment = Alignment.Center,
-                        ) { Text("$day", color = if (count >= 3) Color(0xFF0B0D09) else C.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            Text("Menos", color = C.faint, fontSize = 11.sp)
-            activityShades.forEach { Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(it)) }
-            Text("Más", color = C.faint, fontSize = 11.sp)
-        }
-    }
-}
 
 // MARK: - Mi perfil
 
@@ -206,7 +163,33 @@ fun PerfilScreen(vm: ProfileViewModel = viewModel()) {
     val percents = Axis.entries.associateWith { profile?.pct(it) ?: 0 }
     val purpose = profile?.proposito?.trim().orEmpty()
     val context = LocalContext.current
-    val listItems = when (vm.vista) {
+    val scope = rememberCoroutineScope()
+    var shareOpen by remember { mutableStateOf(false) }
+    var section by rememberSaveable { mutableStateOf(ProfileSection.PUBLICACIONES) }
+    val listTab = if (vm.vista == ProfileTab.Logros) ProfileTab.Retos else vm.vista
+    var assessOpen by remember { mutableStateOf(false) }
+    var assessSaving by remember { mutableStateOf(false) }
+    var badgeOpen by remember { mutableStateOf<Badge?>(null) }
+    var celebrate by remember { mutableStateOf(false) }
+    val badgeStats = BadgeStats(
+        rachaMax = rachaMax,
+        posts = vm.myPosts.size,
+        goalsDone = vm.goalsDone,
+        challengesDone = vm.challengesDone,
+        focusSessions = profile?.enfoque?.sesiones ?: 0,
+        assessed = profile?.autoevaluacion != null,
+    )
+    val earned = Badge.entries.filter { it.earned(badgeStats) }.toSet()
+    // Espera a que carguen logros, metas y retos antes de celebrar una insignia nueva.
+    LaunchedEffect(earned, state.uid) {
+        val uid = state.uid ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(1500)
+        BadgeCelebrations.newlyEarned(uid, earned).firstOrNull()?.let {
+            celebrate = true
+            badgeOpen = it
+        }
+    }
+    val listItems = when (listTab) {
         ProfileTab.Logros -> vm.myPosts
         ProfileTab.Retos -> vm.challenges
         ProfileTab.Metas -> vm.goals
@@ -232,42 +215,66 @@ fun PerfilScreen(vm: ProfileViewModel = viewModel()) {
                         PillButton("Editar perfil", vm::startEditing, Modifier.weight(1f), height = 44.dp)
                         PillButton(
                             "Compartir",
-                            { shareText(context, "Sígueme en Locked In: $name — ${levelFor(points).name}, $racha días de racha.") },
+                            { shareOpen = true },
                             kind = PillKind.SECONDARY, height = 44.dp, full = false, icon = Icons.Rounded.IosShare,
                         )
                     }
                 }
             }
+            // Pestañas tipo Instagram: Publicaciones (cuadrícula) y Progreso (nivel, ejes, insignias…).
             item {
-                Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                UnderlineTabs(ProfileSection.entries, section, { it.label }, { section = it }, Modifier.padding(top = 4.dp, bottom = 2.dp))
+            }
+            if (section == ProfileSection.PUBLICACIONES) {
+                postGridItems(vm.gridPosts, onOpen = { nav.post(it) }, onAdd = { nav.publicar() })
+                if (vm.gridPosts.isEmpty()) item { EmptyText("Publica tu primer logro: una foto o un avance que quieras presumir.") }
+            } else {
+            item {
+                Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LevelCard(points)
-                    ActivityCalendar(vm.activityCounts)
                     AxisBars("Mis 6 ejes", percents)
+                    AssessmentCard(profile?.autoevaluacion) { assessOpen = true }
+                    Row(
+                        Modifier.fillMaxWidth().card(R.tile).tap { nav.resumen() }.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(Icons.Rounded.Insights, contentDescription = null, tint = C.accentText, modifier = Modifier.size(22.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Resumen semanal", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Tu semana pasada contra la anterior.", style = T.muted)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = C.faint)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().card(R.tile).tap { nav.enfoque() }.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(Icons.Rounded.Timer, contentDescription = null, tint = C.navyText, modifier = Modifier.size(22.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Sesiones de enfoque", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("${profile?.enfoque?.sesiones ?: 0} sesiones · ${profile?.enfoque?.minutos ?: 0} minutos", style = T.muted)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = C.faint)
+                    }
                     Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatCard(Icons.Rounded.LocalFireDepartment, C.flame, "$racha", "Días de racha · récord $rachaMax")
                         StatCard(Icons.Rounded.TrackChanges, C.accentText, "${vm.goalsDone}", "Metas cumplidas")
                         StatCard(Icons.Rounded.Bolt, Color(0xFF7F95C6), "${vm.challengesDone}", "Retos ganados")
                     }
                     Text("Insignias", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-                    Badges(
-                        listOf(
-                            Triple(Icons.Rounded.MilitaryTech, "Primer logro", vm.myPosts.isNotEmpty()),
-                            Triple(Icons.Rounded.LocalFireDepartment, "7 días", rachaMax >= 7),
-                            Triple(Icons.Rounded.SportsMartialArts, "21 días", rachaMax >= 21),
-                            Triple(Icons.Rounded.TrackChanges, "Primera meta", vm.goalsDone >= 1),
-                            Triple(Icons.Rounded.EmojiEvents, "100 días", rachaMax >= 100),
-                            Triple(Icons.Rounded.Bolt, "10 retos", vm.challengesDone >= 10),
-                        ),
-                    )
+                    Text("${earned.size} de ${Badge.entries.size} · toca una para ver cómo se gana", style = T.muted)
+                    BadgesGrid(badgeStats) { celebrate = false; badgeOpen = it }
                 }
             }
             item {
-                Box(Modifier.padding(horizontal = 14.dp)) { ChipTabs(ProfileTab.entries, vm.vista, { it.name }, { vm.vista = it }) }
+                Box(Modifier.padding(horizontal = 14.dp)) { ChipTabs(listOf(ProfileTab.Retos, ProfileTab.Metas), listTab, { it.name }, { vm.vista = it }) }
             }
             if (listItems.isEmpty()) {
                 item {
                     EmptyText(
-                        when (vm.vista) {
+                        when (listTab) {
                             ProfileTab.Logros -> "Aún no publicas logros."
                             ProfileTab.Retos -> "Aún no tienes retos."
                             ProfileTab.Metas -> "Aún no tienes metas."
@@ -275,18 +282,35 @@ fun PerfilScreen(vm: ProfileViewModel = viewModel()) {
                     )
                 }
             }
-            items(listItems, key = { "${vm.vista}-${it.id}" }) { item ->
-                ItemRow(item, vm.vista) {
-                    when (vm.vista) {
+            items(listItems, key = { "$listTab-${it.id}" }) { item ->
+                ItemRow(item, listTab) {
+                    when (listTab) {
                         ProfileTab.Logros -> nav.post(item.id)
                         ProfileTab.Retos -> nav.reto(item.id)
                         ProfileTab.Metas -> nav.metas()
                     }
                 }
             }
+            }
             item { DockSpacer() }
         }
     }
+    StreakShareDialog(shareOpen, name, racha, levelFor(points).name, percents) { shareOpen = false }
+    SelfAssessmentSheet(assessOpen, profile?.autoevaluacion, assessSaving, { assessOpen = false }) { values ->
+        val uid = state.uid ?: return@SelfAssessmentSheet
+        assessSaving = true
+        scope.launch {
+            try {
+                Users.saveSelfAssessment(uid, values, profile)
+                assessOpen = false
+            } catch (e: Exception) {
+                Alerts.show("No se pudo guardar", e.message ?: "Inténtalo de nuevo.")
+            } finally {
+                assessSaving = false
+            }
+        }
+    }
+    BadgeDetailSheet(badgeOpen, badgeStats, celebrate) { badgeOpen = null; celebrate = false }
 }
 
 @Composable
@@ -347,27 +371,6 @@ private fun RowScope.StatCard(icon: ImageVector, tint: Color, value: String, lab
 }
 
 @Composable
-private fun Badges(list: List<Triple<ImageVector, String, Boolean>>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        list.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (icon, name, earned) ->
-                    Column(
-                        Modifier.weight(1f).card(R.card, C.surface, if (earned) C.accent else C.line).padding(vertical = 16.dp, horizontal = 8.dp)
-                            .semantics(mergeDescendants = true) { stateDescription = if (earned) "Obtenida" else "Bloqueada" },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(icon, contentDescription = null, tint = if (earned) C.accentText else C.muted, modifier = Modifier.size(28.dp).alpha(if (earned) 1f else 0.25f))
-                        Text(name, color = if (earned) C.text else C.faint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ItemRow(item: ProfileListItem, tab: ProfileTab, onClick: () -> Unit) {
     val axis = Axis.orNull(item.eje)
     Row(
@@ -412,7 +415,7 @@ fun UserProfileScreen(uid: String) {
     val isBlocked = uid in state.blocked
     val isFollowing = uid in state.following
     val posts = vm.posts(isFollowing)
-    LaunchedEffect(posts.map { it.id }) { vm.likes.refresh(posts) }
+    var section by rememberSaveable { mutableStateOf(ProfileSection.PUBLICACIONES) }
 
     Column(Modifier.fillMaxSize()) {
         StackHeader("", onBack = { nav.back() }) {
@@ -443,20 +446,18 @@ fun UserProfileScreen(uid: String) {
                             )
                         }
                     }
-                    item { Box(Modifier.padding(horizontal = 14.dp)) { AxisBars("Sus 6 ejes", percents) } }
-                    item { Text("Logros", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 14.dp, top = 6.dp)) }
-                    if (posts.isEmpty()) item { EmptyText("Todavía no comparte logros.") }
-                    items(posts, key = { it.id }) { post ->
-                        PostCard(
-                            post = post,
-                            liked = post.id in vm.likes.liked,
-                            onLike = { vm.likes.toggle(post) },
-                            isMine = false,
-                            isFollowing = isFollowing,
-                            onToggleFollow = { scope.toggleFollow(uid) },
-                            linkAuthor = false,
-                            onMore = { moderation.openPostMenu(post) },
-                        )
+                    item { UnderlineTabs(ProfileSection.entries, section, { it.label }, { section = it }) }
+                    if (section == ProfileSection.PUBLICACIONES) {
+                        if (posts.isEmpty()) item { EmptyText("Todavía no comparte logros.") }
+                        postGridItems(posts, onOpen = { nav.post(it) })
+                    } else {
+                        item { Box(Modifier.padding(horizontal = 14.dp)) { AxisBars("Sus 6 ejes de hoy", percents) } }
+                        item {
+                            Row(Modifier.padding(horizontal = 14.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                StatCard(Icons.Rounded.LocalFireDepartment, C.flame, "${effectiveStreak(profile)}", "Días de racha · récord ${profile.rachaMax}")
+                                StatCard(Icons.Rounded.EmojiEvents, C.accentText, levelFor(profile.puntos).name, "Nivel")
+                            }
+                        }
                     }
                 }
             }
@@ -559,6 +560,32 @@ fun AjustesScreen(vm: SettingsViewModel = viewModel()) {
                         )
                     }
                 }
+                Divider()
+                val pausa = state.profile?.pausa
+                val paused = rachaEnPausa(state.profile)
+                val upcoming = pausa != null && !paused && pausa.desde > dayKey()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Rounded.AcUnit, contentDescription = null, tint = if (paused || upcoming) C.navyText else C.muted, modifier = Modifier.size(22.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            when {
+                                paused -> "Racha congelada"
+                                upcoming -> "Pausa programada"
+                                else -> "Congelar racha"
+                            },
+                            color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            when {
+                                (paused || upcoming) && pausa != null -> "Vuelves a contar el ${pauseEndLabel(pausa)}."
+                                state.profile?.puedePausar == true -> "¿Viaje o enfermedad? Pausa hasta $MAX_PAUSE_DAYS días sin perder tu racha. Una vez al mes."
+                                else -> "Ya usaste tu pausa de este mes."
+                            },
+                            style = T.muted,
+                        )
+                    }
+                    PillButton(if (paused || upcoming) "Ver" else "Pausar", { vm.pauseOpen = true }, kind = PillKind.SECONDARY, height = 34.dp, full = false)
+                }
             }
 
             SettingsGroup("Usuarios bloqueados") {
@@ -611,7 +638,19 @@ fun AjustesScreen(vm: SettingsViewModel = viewModel()) {
             }
         }
     }
+    PauseStreakSheet(
+        visible = vm.pauseOpen,
+        racha = effectiveStreak(state.profile),
+        pausa = state.profile?.pausa,
+        paused = rachaEnPausa(state.profile),
+        canPause = state.profile?.puedePausar == true,
+        saving = vm.pauseSaving,
+        onDismiss = { vm.pauseOpen = false },
+        onPause = vm::pauseStreak,
+        onResume = vm::resumeStreak,
+    )
 }
+
 
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {

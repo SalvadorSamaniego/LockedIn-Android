@@ -67,6 +67,45 @@ class NotificationsViewModel : ViewModel() {
 class SettingsViewModel : ViewModel() {
     var saving by mutableStateOf(false)
         private set
+
+    // Congelar racha
+    var pauseOpen by mutableStateOf(false)
+    var pauseSaving by mutableStateOf(false)
+        private set
+
+    fun pauseStreak(days: Int) {
+        val state = com.lockedin.app.auth.Session.current
+        val uid = state.uid ?: return
+        val profile = state.profile ?: return
+        pauseSaving = true
+        viewModelScope.launch {
+            try {
+                com.lockedin.app.models.Users.pauseStreak(uid, profile, days)
+                pauseOpen = false
+            } catch (e: Exception) {
+                com.lockedin.app.templates.components.Alerts.show("No se pudo pausar", e.message ?: "Inténtalo de nuevo.")
+            } finally {
+                pauseSaving = false
+            }
+        }
+    }
+
+    fun resumeStreak() {
+        val state = com.lockedin.app.auth.Session.current
+        val uid = state.uid ?: return
+        val pausa = state.profile?.pausa ?: return
+        pauseSaving = true
+        viewModelScope.launch {
+            try {
+                com.lockedin.app.models.Users.resumeStreak(uid, pausa)
+                pauseOpen = false
+            } catch (e: Exception) {
+                com.lockedin.app.templates.components.Alerts.show("No se pudo reanudar", e.message ?: "Inténtalo de nuevo.")
+            } finally {
+                pauseSaving = false
+            }
+        }
+    }
     var blockedList by mutableStateOf<List<Target>>(emptyList())
         private set
     var deleteOpen by mutableStateOf(false)

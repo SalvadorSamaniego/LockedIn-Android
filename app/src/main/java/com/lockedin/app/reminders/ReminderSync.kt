@@ -2,6 +2,8 @@ package com.lockedin.app.reminders
 
 import android.content.Context
 import com.lockedin.app.auth.Session
+import com.lockedin.app.handlers.DAILY
+import com.lockedin.app.handlers.dailyAxisFor
 import com.lockedin.app.db.listen
 import com.lockedin.app.models.Challenges
 import com.lockedin.app.models.effectiveStreak
@@ -19,6 +21,8 @@ import kotlinx.coroutines.flow.map
  * Mantiene el aviso diario programado con la racha y los retos pendientes de hoy
  * (antes: el componente ReminderSync). Se colecta mientras haya sesión.
  */
+private data class ReminderInput(val settings: ReminderSettings?, val racha: Int, val pending: List<String>, val daily: DailyReminder)
+
 object ReminderSync {
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun pendingChallenges(): Flow<List<String>> =
@@ -36,11 +40,23 @@ object ReminderSync {
 
     suspend fun run(context: Context) {
         combine(Session.state, pendingChallenges()) { state, pending ->
-            Triple(state.profile?.recordatorio, effectiveStreak(state.profile), pending)
+            val profile = state.profile
+            val axis = dailyAxisFor(profile)
+            ReminderInput(
+                settings = profile?.recordatorio,
+                racha = effectiveStreak(profile),
+                pending = pending,
+                daily = DailyReminder(axis.label, DAILY.getValue(axis).title, profile?.retoDelDia.orEmpty()),
+            )
         }
             .distinctUntilChanged()
-            .collect { (settings, racha, pending) ->
-                Reminders.sync(context.applicationContext, settings, Reminders.content(racha, pending))
+            .collect { input ->
+                Reminders.sync(
+                    context.applicationContext,
+                    input.settings,
+                    Reminders.content(input.racha, input.pending, input.daily.title),
+                    input.daily,
+                )
             }
     }
 }

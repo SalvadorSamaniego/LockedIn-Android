@@ -130,7 +130,8 @@ fun BienvenidaScreen(vm: WelcomeViewModel = viewModel()) {
             when (vm.step) {
                 0 -> PurposeStep(vm)
                 1 -> AxesStep(vm)
-                2 -> CommunitiesStep(vm)
+                2 -> EvaluationStep(vm)
+                3 -> CommunitiesStep(vm)
                 else -> WakeStep(vm)
             }
         }
@@ -140,7 +141,7 @@ fun BienvenidaScreen(vm: WelcomeViewModel = viewModel()) {
             if (vm.step == 1 && vm.focus.isEmpty()) Text("Elige al menos un eje para continuar.", style = T.muted)
             val label = when {
                 vm.saving -> "Guardando…"
-                vm.step == 2 && vm.communities.isNotEmpty() -> "Unirme y continuar (${vm.communities.size})"
+                vm.step == 3 && vm.communities.isNotEmpty() -> "Unirme y continuar (${vm.communities.size})"
                 vm.step < WelcomeViewModel.STEPS.lastIndex -> "Continuar"
                 else -> "Empezar"
             }
@@ -240,6 +241,18 @@ private fun AxesStep(vm: WelcomeViewModel) {
             "${vm.focus.size}/${WelcomeViewModel.MAX_FOCUS} elegidos", color = C.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+@Composable
+private fun EvaluationStep(vm: WelcomeViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Intro(
+            "Tu punto de partida",
+            "¿Cómo estás hoy en cada área?",
+            "Del 1 al 10, sin pensarlo mucho. Es tu punto de partida: en un mes podrás ver cuánto cambiaste.",
+        )
+        AssessmentSliders(vm.evaluation, vm::setEvaluation)
     }
 }
 

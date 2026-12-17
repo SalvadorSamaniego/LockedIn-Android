@@ -46,6 +46,9 @@ private fun dayCounts(snapshot: QuerySnapshot): Map<Int, Int> {
 class ProfileViewModel : ViewModel() {
     var myPosts by mutableStateOf<List<ProfileListItem>>(emptyList())
         private set
+    /** Mis publicaciones completas para la cuadrícula del perfil (la más reciente primero). */
+    var gridPosts by mutableStateOf<List<com.lockedin.app.models.FeedPost>>(emptyList())
+        private set
     var goals by mutableStateOf<List<ProfileListItem>>(emptyList())
         private set
     var goalsDone by mutableStateOf(0)
@@ -80,6 +83,7 @@ class ProfileViewModel : ViewModel() {
         viewModelScope.launch {
             Posts.byAuthor(uid).listen().catch { }.collect { snapshot ->
                 postActivity = dayCounts(snapshot)
+                gridPosts = snapshot.documents.map { com.lockedin.app.models.mapPost(it.id, it.fields()) }.sortedByDescending { it.createdAtMs }
                 myPosts = snapshot.documents
                     .sortedByDescending { it.fields().millis("createdAt") ?: System.currentTimeMillis() }
                     .map { d ->

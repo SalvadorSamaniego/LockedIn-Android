@@ -398,6 +398,8 @@ private fun AxesTab(vm: AxesViewModel) {
         }
         items(Axis.entries) { axis ->
             val pct = profile?.pct(axis) ?: 0
+            val total = profile?.habits(axis)?.size ?: 0
+            val done = profile?.doneToday(axis)?.size ?: 0
             Column(Modifier.fillMaxWidth().card().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     IconCircle(axis.icon, axis.tint, size = 48.dp)
@@ -408,22 +410,78 @@ private fun AxesTab(vm: AxesViewModel) {
                     Text("$pct%", style = display(30.sp), color = axis.tint)
                 }
                 ProgressBar(pct, axis.tint)
-                Text(axis.desc, color = C.muted, fontSize = 14.sp, lineHeight = 20.sp)
-                PillButton("Registrar avance", { vm.open(axis) }, kind = PillKind.SECONDARY, height = 44.dp, icon = Icons.Rounded.Add)
+                Text(
+                    if (total == 0) axis.desc else "$done de $total hábitos cumplidos hoy",
+                    color = if (total == 0) C.muted else C.text, fontSize = 14.sp, lineHeight = 20.sp,
+                )
+                PillButton(
+                    if (total == 0) "Crear mis hábitos" else "Registrar avance",
+                    { vm.open(axis) }, kind = PillKind.SECONDARY, height = 44.dp,
+                    icon = if (total == 0) Icons.Rounded.Add else Icons.Rounded.Checklist,
+                )
             }
         }
         item { DockSpacer() }
     }
 }
 
+/** Checklist de hábitos del eje: se palomea cada día y de ahí sale el %. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AxisProgressSheet(vm: AxesViewModel) {
+    val state by Session.state.collectAsStateWithLifecycle()
     val axis = vm.selectedAxis
-    FormSheet(axis != null, onDismiss = vm::close, eyebrow = "Registro de avance · ${axis?.label.orEmpty()}", title = "¿Qué hiciste hoy?", showClose = false) {
-        FieldBox("", vm.description, { vm.description = it }, "Describe el paso que diste...", multiline = true, minHeight = 120.dp, limit = 280, enabled = !vm.saving)
-        Text("Cada registro suma 5 puntos, hasta un máximo de 100%.", style = T.muted)
-        PillButton("Guardar avance", vm::save, height = 50.dp, loading = vm.saving)
-        PillButton("Cancelar", vm::close, kind = PillKind.GHOST, height = 44.dp)
+    val habits = axis?.let { state.profile?.habits(it) }.orEmpty()
+    val doneIds = axis?.let { state.profile?.doneToday(it) }.orEmpty()
+    val pct = axis?.let { state.profile?.pct(it) } ?: 0
+    FormSheet(axis != null, onDismiss = vm::close, eyebrow = "Hábitos de hoy · ${axis?.label.orEmpty()}", title = if (habits.isEmpty()) "Crea tus hábitos" else "¿Qué cumpliste hoy?") {
+        if (axis == null) return@FormSheet
+        if (habits.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ProgressBar(pct, axis.tint, Modifier.weight(1f), 8.dp)
+                Text("$pct%", style = display(22.sp), color = axis.tint)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                habits.forEach { habit ->
+                    val done = habit.id in doneIds
+                    Row(
+                        Modifier.fillMaxWidth().card(R.tile, if (done) C.accentDeep else C.surface, if (done) C.accent else C.line)
+                            .clickable(enabled = !vm.editing && vm.busy == null, role = Role.Checkbox) { vm.toggle(habit, !done) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .semantics(mergeDescendants = true) { stateDescription = if (done) "Cumplido" else "Pendiente" },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (vm.busy == habit.id) CircularProgressIndicator(color = C.accentText, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                        else CheckCircle(done)
+                        Text(
+                            habit.texto, color = if (done) C.accentText else C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                            textDecoration = if (done) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f),
+                        )
+                        if (vm.editing) IconTap(Icons.Rounded.Close, "Quitar ${habit.texto}", { vm.remove(habit) }, tint = C.danger, size = 20.dp)
+                    }
+                }
+            }
+            Text(
+                if (vm.editing) "Terminar de editar" else "Editar hábitos",
+                color = C.accentText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.tap { vm.editing = !vm.editing },
+            )
+        } else {
+            Text("Escribe lo que quieres cumplir cada día en ${axis.label}. Tu % del eje es lo que palomees hoy y se reinicia cada día.", style = T.muted)
+            FieldLabel("Ideas para empezar")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HABIT_IDEAS[axis].orEmpty().forEach { idea -> Chip(idea, false, { vm.add(idea) }, icon = Icons.Rounded.Add, enabled = vm.busy == null) }
+            }
+        }
+        if (habits.size < MAX_HABITS && (habits.isEmpty() || vm.editing || habits.size < 3)) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FieldBox("Nuevo hábito", vm.newHabit, { vm.newHabit = it }, "Ej. ${HABIT_IDEAS[axis]?.first().orEmpty()}", Modifier.weight(1f), limit = 60)
+                PillButton("Agregar", { vm.add() }, height = 48.dp, full = false, enabled = vm.newHabit.isNotBlank(), loading = vm.busy == "nuevo")
+            }
+        }
+        Text("Cada hábito cumplido suma 5 puntos y mantiene tu racha. Mañana empiezas de cero.", style = T.muted)
+        PillButton("Listo", vm::close, kind = PillKind.SECONDARY, height = 46.dp)
     }
 }
 

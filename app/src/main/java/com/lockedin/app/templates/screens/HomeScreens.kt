@@ -55,7 +55,7 @@ import com.lockedin.app.templates.theme.*
 // MARK: - Inicio
 
 @Composable
-fun HomeScreen(vm: HomeViewModel = viewModel()) {
+fun HomeScreen(vm: HomeViewModel = viewModel(), insights: InsightsViewModel = viewModel()) {
     val state by Session.state.collectAsStateWithLifecycle()
     val nav = LocalNav.current
     val moderation = rememberModeration()
@@ -71,19 +71,31 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
     LaunchedEffect(state.uid) { state.uid?.let(QuoteFavorites::load) }
     val purpose = profile?.proposito?.trim().orEmpty()
     val posts = vm.visiblePosts(state.uid, state.following, state.blocked)
+    val racha = effectiveStreak(profile)
+    val paused = rachaEnPausa(profile)
+    var streakOpen by remember { mutableStateOf(false) }
+    val forgotten = insights.forgotten()
+    val focus by com.lockedin.app.reminders.FocusTimer.session.collectAsStateWithLifecycle()
+    var clock by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(focus) {
+        while (focus != null && focus?.paused == false) {
+            clock = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(54.dp).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             LockedInLogo(30.dp)
             Text("Locked In", style = display(20.sp), modifier = Modifier.padding(start = 8.dp).weight(1f))
             Row(
-                Modifier.height(30.dp).clip(CircleShape).background(C.surface2).padding(horizontal = 10.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "Racha de ${effectiveStreak(profile)} días" },
+                Modifier.height(30.dp).clip(CircleShape).background(C.surface2).clickable(role = Role.Button) { streakOpen = true }.padding(horizontal = 10.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = "Racha de $racha días" + if (paused) ", en pausa" else "" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = C.flame, modifier = Modifier.size(16.dp))
-                Text("${effectiveStreak(profile)}", color = C.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Icon(if (paused) Icons.Rounded.AcUnit else Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = if (paused) C.navyText else C.flame, modifier = Modifier.size(16.dp))
+                Text("$racha", color = C.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Box {
                 IconTap(Icons.Rounded.FavoriteBorder, "Notificaciones", { nav.notifications() })
@@ -119,7 +131,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Eyebrow("Reto del día · ${axis.label}")
                             Text(daily.title, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text(if (done) "Cumplido. +5% en este eje y tu racha sigue viva." else daily.detail, style = T.muted)
+                            Text(if (done) "Cumplido. +5 puntos y tu racha sigue viva." else daily.detail, style = T.muted)
                         }
                         Box(
                             Modifier.size(44.dp).clip(CircleShape).background(if (done) C.accentDeep else C.accent)
@@ -131,6 +143,23 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
                             else Icon(if (done) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = null, tint = C.white)
                         }
                     }
+                }
+                if (forgotten != null) {
+                    item {
+                        ForgottenAxisCard(
+                            forgotten = forgotten,
+                            creating = insights.creatingChallenge,
+                            onStart = { insights.startForgottenChallenge(forgotten) { nav.retos() } },
+                            onDismiss = insights::dismissForgotten,
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                        )
+                    }
+                }
+                if (insights.summaryPending()) {
+                    item { WeeklySummaryTeaser(insights.lastWeek(), { nav.resumen() }, Modifier.padding(horizontal = 14.dp)) }
+                }
+                item {
+                    FocusTeaser(focus?.let { formatClock(it.remaining(clock)) }, { nav.enfoque() }, Modifier.padding(horizontal = 14.dp))
                 }
                 item {
                     Column(Modifier.padding(horizontal = 14.dp).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -196,38 +225,87 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
         }
     }
     ModerationSheet(moderation)
+    StreakShareDialog(
+        visible = streakOpen,
+        name = profile?.nombre?.ifBlank { null } ?: state.actor?.name ?: "Yo",
+        racha = racha,
+        level = levelFor(profile?.puntos ?: 0).name,
+        percents = Axis.entries.associateWith { profile?.pct(it) ?: 0 },
+        onClose = { streakOpen = false },
+    )
     SavedQuotesSheet(savedOpen, savedIds, onClose = { savedOpen = false }, onShare = { savedOpen = false; sharing = it }) { id ->
         state.uid?.let { uid -> QuoteFavorites.toggle(uid, id) }
     }
     QuoteShareModal(sharing) { sharing = null }
 }
 
-/** Frase del día: la misma todo el día; cambia al día siguiente. */
+/**
+ * Frase del día: la misma todo el día; cambia al día siguiente. Tarjeta editorial con el color
+ * del eje que toca hoy, comilla grande de fondo y la semana de ejes abajo.
+ */
 @Composable
 private fun QuoteCard(quote: DailyQuote, saved: Boolean, savedCount: Int, onSave: () -> Unit, onShare: () -> Unit, onOpenSaved: () -> Unit) {
     val category = quote.category
-    Column(Modifier.padding(horizontal = 14.dp).padding(top = 14.dp).fillMaxWidth().card().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(category.icon, contentDescription = null, tint = category.tint, modifier = Modifier.size(16.dp))
-            Eyebrow("Frase de hoy · ${category.label}", category.tint, Modifier.weight(1f))
-            if (savedCount > 0) {
-                Text(
-                    "Guardadas ($savedCount)", color = C.accentText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(CircleShape).tap(onClick = onOpenSaved).padding(horizontal = 8.dp, vertical = 6.dp),
-                )
+    val tint = category.tint
+    val today = java.time.LocalDate.now()
+    val weekday = today.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, ES_MX).replaceFirstChar { it.uppercase() }
+    val shape = RoundedCornerShape(R.post)
+    Box(
+        Modifier.padding(horizontal = 14.dp).padding(top = 14.dp).fillMaxWidth().clip(shape)
+            .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.22f), C.surface, C.surface)))
+            .border(1.dp, tint.copy(alpha = 0.35f), shape),
+    ) {
+        Text(
+            "“", style = display(120.sp), color = tint.copy(alpha = 0.18f),
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp).offset(y = (-26).dp),
+        )
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.clip(CircleShape).background(tint.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(category.icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+                    Text(category.label.uppercase(), color = tint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                }
+                Text("Frase de hoy · $weekday", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text(quote.text, style = display(23.sp, FontWeight.SemiBold), color = C.text, lineHeight = 30.sp)
+            if (quote.author.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.width(18.dp).height(2.dp).background(tint))
+                    Text(quote.author, color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // La semana de ejes: cada día toca uno; el de hoy resaltado.
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    QuoteCategory.entries.forEachIndexed { index, c ->
+                        val isToday = index == today.dayOfWeek.value - 1
+                        Box(Modifier.size(if (isToday) 10.dp else 6.dp).clip(CircleShape).background(if (isToday) c.tint else c.tint.copy(alpha = 0.35f)))
+                    }
+                    if (savedCount > 0) {
+                        Text(
+                            "Guardadas ($savedCount)", color = C.accentText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 6.dp).clip(CircleShape).tap(onClick = onOpenSaved).padding(horizontal = 6.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                QuoteAction(if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (saved) "Quitar de guardadas" else "Guardar", if (saved) tint else C.text, onSave)
+                Spacer(Modifier.width(8.dp))
+                QuoteAction(Icons.Rounded.IosShare, "Compartir", C.text, onShare)
             }
         }
-        Text(quote.text, color = C.text, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
-        if (quote.author.isNotEmpty()) Text(quote.author, color = C.muted, fontSize = 12.sp)
-        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton(
-                if (saved) "Guardada" else "Guardar", onSave, Modifier.weight(1f),
-                kind = if (saved) PillKind.PRIMARY else PillKind.SECONDARY, height = 40.dp,
-                icon = if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-            )
-            PillButton("Compartir", onShare, Modifier.weight(1f), kind = PillKind.SECONDARY, height = 40.dp, icon = Icons.Rounded.IosShare)
-        }
     }
+}
+
+@Composable
+private fun QuoteAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(C.surface2).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp)) }
 }
 
 /** Frases que la persona guardó, de la más reciente a la más antigua. */
@@ -307,16 +385,15 @@ fun PostDetailScreen(postId: String) {
                     items(comments, key = { it.id }) { comment ->
                         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.tap { nav.user(comment.authorUid) }) { Avatar(comment.authorName, comment.authorPhotoURL, 32.dp) }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    buildAnnotatedString {
-                                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(comment.authorName) }
-                                        append(" ")
-                                        append(comment.text)
-                                    },
-                                    color = C.text, fontSize = 14.sp, lineHeight = 20.sp,
-                                )
-                                Text(timeAgo(comment.createdAtMs), color = C.faint, fontSize = 12.sp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        comment.authorName, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).tap { nav.user(comment.authorUid) },
+                                    )
+                                    Text(timeAgo(comment.createdAtMs), color = C.faint, fontSize = 12.sp)
+                                }
+                                Text(comment.text, color = C.text, fontSize = 14.sp, lineHeight = 20.sp)
                             }
                             IconTap(Icons.Rounded.MoreHoriz, "Opciones del comentario", {
                                 moderation.openCommentMenu(comment, postId) { vm.deleteComment(comment.id) }
