@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lockedin.app.db.local.Query
+import com.lockedin.app.db.remote.Query
 import com.lockedin.app.auth.Session
 import com.lockedin.app.db.Db
 import com.lockedin.app.db.fields

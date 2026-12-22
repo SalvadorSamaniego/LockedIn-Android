@@ -1,14 +1,15 @@
 package com.lockedin.app.db
 
 import android.content.Context
-import com.lockedin.app.db.local.CollectionReference
-import com.lockedin.app.db.local.DocumentReference
-import com.lockedin.app.db.local.DocumentSnapshot
-import com.lockedin.app.db.local.FirebaseAuth
-import com.lockedin.app.db.local.FirebaseFirestore
-import com.lockedin.app.db.local.Query
-import com.lockedin.app.db.local.QuerySnapshot
-import com.lockedin.app.db.local.Timestamp
+import com.lockedin.app.db.remote.AppwriteConfig
+import com.lockedin.app.db.remote.CollectionReference
+import com.lockedin.app.db.remote.DocumentReference
+import com.lockedin.app.db.remote.DocumentSnapshot
+import com.lockedin.app.db.remote.FirebaseAuth
+import com.lockedin.app.db.remote.FirebaseFirestore
+import com.lockedin.app.db.remote.Query
+import com.lockedin.app.db.remote.QuerySnapshot
+import com.lockedin.app.db.remote.Timestamp
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -17,9 +18,8 @@ import kotlinx.coroutines.flow.callbackFlow
  * Conexión global a los datos, igual que db.DB en Avante: se inicializa una vez con
  * [connect] desde LockedInApp y el resto de la app usa Db.auth / Db.firestore.
  *
- * POR AHORA TODO ES LOCAL: cuentas, documentos y fotos se guardan en el teléfono
- * (ver db/local). Las clases imitan a las de Firebase, así que para volver a Firebase
- * solo se regresan los imports y este connect().
+ * Los datos viven en Appwrite Cloud (ver db/remote). Las clases conservan la forma de
+ * Firebase para que los models no cambien.
  */
 object Db {
     lateinit var context: Context
@@ -29,18 +29,19 @@ object Db {
     lateinit var firestore: FirebaseFirestore
         private set
 
-    /** Motivo por el que no se pudo abrir la base local (null = lista). */
+    /** Motivo por el que no se pudo conectar (null = lista). */
     var configError: String? = null
         private set
 
     fun connect(context: Context): Boolean = try {
         this.context = context.applicationContext
+        if (AppwriteConfig.project.isBlank()) throw IllegalStateException("Falta APPWRITE_PROJECT en local.properties")
         auth = FirebaseAuth.getInstance(this.context)
         firestore = FirebaseFirestore.getInstance(this.context)
         configError = null
         true
     } catch (e: Exception) {
-        configError = "No se pudo abrir la base de datos local: ${e.message}"
+        configError = "No se pudo conectar con Appwrite: ${e.message}"
         false
     }
 

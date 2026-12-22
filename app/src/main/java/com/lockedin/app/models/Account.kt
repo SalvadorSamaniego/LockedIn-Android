@@ -1,7 +1,7 @@
 package com.lockedin.app.models
 
-import com.lockedin.app.db.local.EmailAuthProvider
-import com.lockedin.app.db.local.DocumentSnapshot
+import com.lockedin.app.db.remote.EmailAuthProvider
+import com.lockedin.app.db.remote.DocumentSnapshot
 import com.lockedin.app.db.Db
 import kotlinx.coroutines.tasks.await
 

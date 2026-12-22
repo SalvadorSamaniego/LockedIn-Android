@@ -1,12 +1,12 @@
 package com.lockedin.app.auth
 
-import com.lockedin.app.db.local.FirebaseNetworkException
-import com.lockedin.app.db.local.FirebaseTooManyRequestsException
-import com.lockedin.app.db.local.FirebaseAuthException
-import com.lockedin.app.db.local.FirebaseUser
-import com.lockedin.app.db.local.UserProfileChangeRequest
-import com.lockedin.app.db.local.FirebaseFirestoreException
-import com.lockedin.app.db.local.ListenerRegistration
+import com.lockedin.app.db.remote.FirebaseNetworkException
+import com.lockedin.app.db.remote.FirebaseTooManyRequestsException
+import com.lockedin.app.db.remote.FirebaseAuthException
+import com.lockedin.app.db.remote.FirebaseUser
+import com.lockedin.app.db.remote.UserProfileChangeRequest
+import com.lockedin.app.db.remote.FirebaseFirestoreException
+import com.lockedin.app.db.remote.ListenerRegistration
 import com.lockedin.app.db.Db
 import com.lockedin.app.models.Actor
 import com.lockedin.app.models.UserProfile
@@ -152,7 +152,7 @@ fun authErrorMessage(error: Throwable): String = when (error) {
         "ERROR_INVALID_EMAIL" -> "Escribe un email válido."
         "ERROR_USER_DISABLED" -> "Esta cuenta está desactivada."
         "ERROR_USER_NOT_FOUND" -> "No encontramos una cuenta con ese email."
-        "ERROR_WEAK_PASSWORD" -> "La contraseña debe tener al menos 6 caracteres."
+        "ERROR_WEAK_PASSWORD" -> "La contraseña debe tener al menos 8 caracteres."
         "ERROR_TOO_MANY_REQUESTS" -> "Demasiados intentos. Espera un momento."
         else -> "No se pudo completar el acceso. Inténtalo de nuevo."
     }

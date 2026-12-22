@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lockedin.app.db.local.Query
+import com.lockedin.app.db.remote.Query
 import com.lockedin.app.auth.Session
 import com.lockedin.app.auth.isWrongPassword
 import com.lockedin.app.db.Db
@@ -25,7 +25,7 @@ import com.lockedin.app.reminders.MorningSettings
 import com.lockedin.app.reminders.ReminderSettings
 import com.lockedin.app.reminders.Reminders
 import com.lockedin.app.templates.components.Alerts
-import com.lockedin.app.db.local.FirebaseTooManyRequestsException
+import com.lockedin.app.db.remote.FirebaseTooManyRequestsException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 

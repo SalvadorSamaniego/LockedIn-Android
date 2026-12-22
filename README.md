@@ -1,16 +1,13 @@
 # Locked In — Android (Kotlin + Jetpack Compose)
 
-Port nativo de la app Expo (rama `feature-perfiles-publicos`). Usa el **mismo proyecto de Firebase**
-(Auth email/contraseña, Firestore y Storage) y las **mismas reglas** (`firestore.rules` y
-`storage.rules` no cambian), así que la versión Expo y esta conviven sobre los mismos datos.
+Port nativo de la app Expo (rama `feature-perfiles-publicos`). Los datos viven en **Appwrite Cloud**
+(proyecto "Locked-In"): cuentas, tablas, fotos (bucket `fotos`) y tiempo real.
 
-> **Modo local (por ahora):** la app no usa Firebase. Cuentas, perfiles, logros, retos, metas y fotos
-> se guardan en el teléfono (`db/local/`): las cuentas en SharedPreferences con la contraseña cifrada
-> (SHA-256 con sal), los datos en `files/lockedin-db.json` y las fotos en `files/posts/`. Las clases de
-> `db/local` imitan a las de Firebase, así que los models no cambiaron. Como es local, cada teléfono
-> ve solo las cuentas creadas en él. Para volver a Firebase: descomenta las dependencias en
-> `app/build.gradle.kts`, cambia los imports `com.lockedin.app.db.local.*` por los de `com.google.firebase`
-> y restaura `Db.connect()`.
+> **Capa de datos (`db/remote/`):** habla con Appwrite por REST y WebSocket con OkHttp, sin SDK. Sus
+> clases conservan la forma de las de Firebase (`Db.firestore.collection(...)`, `Timestamp`,
+> `FieldValue`...), así que los models no cambiaron. `Tables.kt` traduce cada ruta tipo Firestore a una
+> tabla de Appwrite. Los contadores (likes, comentarios, participantes) los mantiene la función
+> `contadores` del servidor.
 
 La interfaz usa el **diseño nuevo** aprobado en el canvas, igual al de la versión iOS: dock flotante
 redondeado con el candado LiN al centro, perfil con la rueda de los 6 ejes, tarjetas de logro con
@@ -26,11 +23,11 @@ La estructura sigue los paquetes de `Website-Avante`, adaptados a una app móvil
 
 | Avante (Go)           | Locked In Android                 | Qué hace |
 |-----------------------|-----------------------------------|----------|
-| `main.go`             | `LockedInApp.kt`, `MainActivity.kt` | Arranque: conecta Firebase y la sesión |
+| `main.go`             | `LockedInApp.kt`, `MainActivity.kt` | Arranque: conecta Appwrite y la sesión |
 | `db/db.go`            | `db/Firebase.kt`                  | Conexión global (`Db.firestore`, `Db.auth`, `Db.storage`) y helpers para leer documentos |
 | `auth/session.go`     | `auth/Session.kt`                 | Sesión: usuario, perfil, seguidos, bloqueados, notificaciones sin leer |
 | `models/*.go`         | `models/*.kt`                     | Entidades y acceso a datos (`Users`, `Posts`, `Challenges`, `Goals`, `Notifications`, `Moderation`, `Account`, `Communities`) |
-| `storage/`            | `storage/Storage.kt`              | Fotos de logros en Firebase Storage |
+| `storage/`            | `storage/Storage.kt`              | Fotos de logros en Appwrite Storage (bucket `fotos`) |
 | `reminders/scheduler.go` | `reminders/`                   | Recordatorio diario (AlarmManager + notificación) |
 | `handlers/*.go`       | `handlers/*Handler.kt`            | ViewModels: conectan models con las pantallas |
 | `templates/` + `static/` | `templates/`                   | Pantallas Compose (`screens/`), componentes (`components/`), tema (`theme/`) y navegación con dock |
@@ -56,13 +53,11 @@ Equivalencias con el código Expo:
 
 ## Configuración
 
-1. En Firebase Console → Configuración del proyecto → **Agregar app Android** con el paquete
-   `com.lockedin.app`.
-2. Copia `local.properties.example` a `local.properties` y llena los valores de esa app Android
-   (API key, App ID, sender ID, project ID y bucket). Es el equivalente al `.env` de Expo; no se sube a Git.
+1. Corre una vez `setup_appwrite.py` (carpeta `appwrite-setup`): crea la base `lockedin`, las tablas,
+   el bucket `fotos` y la función `contadores`. Se puede volver a correr sin problema.
+2. Copia `local.properties.example` a `local.properties` y pon tu `sdk.dir`. El endpoint y el ID del
+   proyecto ya vienen por defecto; solo cámbialos si usas otro proyecto.
 3. Abre la carpeta en Android Studio (Ladybug o más nuevo, JDK 17) y corre `app`.
-
-No hace falta `google-services.json`: Firebase se inicializa a mano en `db/Firebase.kt` con esos valores.
 
 ## Diferencias con la versión Expo
 

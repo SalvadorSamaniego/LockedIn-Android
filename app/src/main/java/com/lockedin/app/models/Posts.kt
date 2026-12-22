@@ -1,9 +1,9 @@
 package com.lockedin.app.models
 
-import com.lockedin.app.db.local.FirebaseUser
-import com.lockedin.app.db.local.DocumentSnapshot
-import com.lockedin.app.db.local.FieldValue
-import com.lockedin.app.db.local.Query
+import com.lockedin.app.db.remote.FirebaseUser
+import com.lockedin.app.db.remote.DocumentSnapshot
+import com.lockedin.app.db.remote.FieldValue
+import com.lockedin.app.db.remote.Query
 import com.lockedin.app.db.Db
 import com.lockedin.app.db.fields
 import com.lockedin.app.db.int

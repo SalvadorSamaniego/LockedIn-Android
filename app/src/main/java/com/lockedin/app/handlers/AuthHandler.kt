@@ -48,8 +48,8 @@ class LoginViewModel : ViewModel() {
                 error = "Las contraseñas no coinciden."
                 return
             }
-            isRegistering && password.length < 6 -> {
-                error = "La contraseña debe tener al menos 6 caracteres."
+            isRegistering && password.length < 8 -> {
+                error = "La contraseña debe tener al menos 8 caracteres."
                 return
             }
         }

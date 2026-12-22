@@ -338,7 +338,7 @@ fun ModerationSheet(controller: ModerationController) {
     ActionSheet(controller.sheet, controller::close)
 }
 
-/** Se muestra en lugar de cerrar la app cuando no se pudo abrir la base de datos. */
+/** Se muestra en lugar de cerrar la app cuando no se pudo conectar con Appwrite. */
 @Composable
 fun ConfigErrorScreen(message: String) {
     Box(Modifier.fillMaxSize().background(C.bg).statusBarsPadding().navigationBarsPadding().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -346,7 +346,7 @@ fun ConfigErrorScreen(message: String) {
             LockedInLogo(64.dp)
             Text("No se pudo abrir Locked In", color = C.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(message, color = C.danger, fontSize = 14.sp)
-            Text("Cierra la app y vuelve a abrirla. Si sigue pasando, borra los datos de la app desde Ajustes del teléfono.", color = C.muted, fontSize = 14.sp)
+            Text("Revisa tu conexión a internet, cierra la app y vuelve a abrirla.", color = C.muted, fontSize = 14.sp)
         }
     }
 }

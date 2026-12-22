@@ -6,8 +6,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Configuración de Firebase desde local.properties (equivalente al .env de Expo).
-// Por ahora no se usa: la app guarda todo de forma local.
+// Configuración de Appwrite desde local.properties (equivalente al .env de Expo).
+// Si no se define, usa el proyecto Locked-In de Appwrite Cloud.
 val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -25,11 +25,10 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        buildConfigField("String", "FIREBASE_API_KEY", "\"${prop("FIREBASE_API_KEY")}\"")
-        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${prop("FIREBASE_PROJECT_ID")}\"")
-        buildConfigField("String", "FIREBASE_STORAGE_BUCKET", "\"${prop("FIREBASE_STORAGE_BUCKET")}\"")
-        buildConfigField("String", "FIREBASE_MESSAGING_SENDER_ID", "\"${prop("FIREBASE_MESSAGING_SENDER_ID")}\"")
-        buildConfigField("String", "FIREBASE_APP_ID", "\"${prop("FIREBASE_APP_ID")}\"")
+        val endpoint = prop("APPWRITE_ENDPOINT").ifEmpty { "https://sfo.cloud.appwrite.io/v1" }
+        val project = prop("APPWRITE_PROJECT").ifEmpty { "6b29ae90002bd31fa089" }
+        buildConfigField("String", "APPWRITE_ENDPOINT", "\"$endpoint\"")
+        buildConfigField("String", "APPWRITE_PROJECT", "\"$project\"")
     }
 
     buildTypes {
@@ -66,12 +65,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 
-    // Firebase queda apagado mientras los datos se guardan en el teléfono (ver db/local).
-    // Para volver a Firebase: descomenta estas líneas y regresa los imports a com.google.firebase.
-    // implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
-    // implementation("com.google.firebase:firebase-auth")
-    // implementation("com.google.firebase:firebase-firestore")
-    // implementation("com.google.firebase:firebase-storage")
+    // Appwrite por REST y Realtime (WebSocket) con OkHttp (ver db/remote).
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     implementation("io.coil-kt:coil-compose:2.7.0")

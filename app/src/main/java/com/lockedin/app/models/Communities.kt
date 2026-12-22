@@ -1,6 +1,6 @@
 package com.lockedin.app.models
 
-import com.lockedin.app.db.local.AggregateSource
+import com.lockedin.app.db.remote.AggregateSource
 import com.lockedin.app.db.Db
 import kotlinx.coroutines.tasks.await
 

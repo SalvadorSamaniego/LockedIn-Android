@@ -1,5 +1,11 @@
 package com.lockedin.app.storage
 
+import com.lockedin.app.db.remote.AppwriteConfig
+import com.lockedin.app.db.remote.AppwriteError
+import com.lockedin.app.db.remote.Http
+import com.lockedin.app.db.remote.Perm
+import com.lockedin.app.db.remote.NetworkError
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -13,24 +19,34 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
- * Fotos de logros. POR AHORA se guardan en el almacenamiento privado del teléfono,
- * bajo `files/posts/{uid}/{postId}.jpg` (misma ruta que en Firebase Storage), y el
- * post guarda la ruta file:// que Coil sabe mostrar.
+ * Fotos de logros en el bucket `fotos` de Appwrite. El archivo usa el mismo ID que el post;
+ * cualquiera puede ver la foto (como en las redes sociales) y solo el autor la puede borrar.
  */
 object Storage {
-    private fun postImagePath(uid: String, postId: String) = "posts/$uid/$postId.jpg"
+    private fun viewUrl(fileId: String) =
+        "${AppwriteConfig.endpoint}/storage/buckets/${AppwriteConfig.BUCKET}/files/$fileId/view?project=${AppwriteConfig.project}"
 
-    private fun fileFor(uid: String, postId: String) = File(Db.context.filesDir, postImagePath(uid, postId))
-
-    suspend fun uploadPostImage(uid: String, postId: String, jpeg: ByteArray): String = withContext(Dispatchers.IO) {
-        val file = fileFor(uid, postId)
-        file.parentFile?.mkdirs()
-        file.writeBytes(jpeg)
-        Uri.fromFile(file).toString()
+    suspend fun uploadPostImage(uid: String, postId: String, jpeg: ByteArray): String = translateStorage {
+        Http.upload(
+            AppwriteConfig.BUCKET,
+            postId,
+            "$postId.jpg",
+            jpeg,
+            listOf(Perm.read(Perm.ANY), Perm.update(Perm.user(uid)), Perm.delete(Perm.user(uid))),
+        )
+        viewUrl(postId)
     }
 
-    suspend fun deletePostImage(uid: String, postId: String) {
-        withContext(Dispatchers.IO) { runCatching { fileFor(uid, postId).delete() } }
+    suspend fun deletePostImage(@Suppress("UNUSED_PARAMETER") uid: String, postId: String) {
+        runCatching { Http.delete("/storage/buckets/${AppwriteConfig.BUCKET}/files/$postId") }
+    }
+
+    private suspend fun <T> translateStorage(block: suspend () -> T): T = try {
+        block()
+    } catch (e: NetworkError) {
+        throw IllegalStateException("Revisa tu conexión: no se pudo subir la foto.")
+    } catch (e: AppwriteError) {
+        throw IllegalStateException("No se pudo subir la foto: ${e.message}")
     }
 
     /**

@@ -1,6 +1,6 @@
 package com.lockedin.app.models
 
-import com.lockedin.app.db.local.FieldValue
+import com.lockedin.app.db.remote.FieldValue
 import com.lockedin.app.db.Db
 import com.lockedin.app.storage.Storage
 import kotlinx.coroutines.tasks.await

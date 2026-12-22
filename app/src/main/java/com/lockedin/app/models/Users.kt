@@ -1,7 +1,7 @@
 package com.lockedin.app.models
 
-import com.lockedin.app.db.local.FieldValue
-import com.lockedin.app.db.local.SetOptions
+import com.lockedin.app.db.remote.FieldValue
+import com.lockedin.app.db.remote.SetOptions
 import com.lockedin.app.db.Db
 import com.lockedin.app.db.int
 import com.lockedin.app.db.map
@@ -328,7 +328,7 @@ object Users {
         (clean["nombre"] as? String)?.let { name ->
             runCatching {
                 Db.auth.currentUser?.updateProfile(
-                    com.lockedin.app.db.local.UserProfileChangeRequest.Builder().setDisplayName(name).build(),
+                    com.lockedin.app.db.remote.UserProfileChangeRequest.Builder().setDisplayName(name).build(),
                 )?.await()
             }
         }
