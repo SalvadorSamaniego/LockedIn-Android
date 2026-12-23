@@ -33,7 +33,7 @@ import coil.compose.AsyncImage
 
 /** Logo LiN: candado con las letras adentro (viewBox 100×100, igual que lockedin-logo.tsx). */
 @Composable
-fun LockedInLogo(size: Dp = 64.dp, color: Color = Color.White, modifier: Modifier = Modifier) {
+fun LockedInLogo(size: Dp = 64.dp, color: Color = com.lockedin.app.templates.theme.C.accent, modifier: Modifier = Modifier) {
     val shackle = remember { PathParser().parsePathString("M29 38V28a21 21 0 0 1 42 0v10").toPath() }
     val measurer = rememberTextMeasurer()
     Canvas(modifier.size(size).semantics { contentDescription = "Locked In LiN" }) {
@@ -55,16 +55,43 @@ fun initials(name: String?): String {
     return (parts[0].take(1) + (parts.getOrNull(1)?.take(1) ?: "")).uppercase()
 }
 
-private val avatarColors = listOf(0xFF3A4520, 0xFF2B3A5A, 0xFF4A3A22, 0xFF3B2A40, 0xFF223F3A, 0xFF4A2A2A)
+/** Colores de avatar que la persona puede elegir en Editar perfil (mismo orden que en iOS y en Appwrite). */
+val AVATAR_COLORS = listOf(Color(0xFF2C6A27), Color(0xFF2B7A6F), Color(0xFF3F5FA8), Color(0xFF7B4FA0), Color(0xFFA0692E))
 
-/** Avatar redondo: foto o iniciales sobre un color estable por nombre. */
+/** Color del avatar: el elegido (1 a 5) o uno estable por nombre si no eligió. */
+fun avatarColor(name: String?, chosen: Int? = null): Color {
+    if (chosen != null && chosen in 1..AVATAR_COLORS.size) return AVATAR_COLORS[chosen - 1]
+    return AVATAR_COLORS[name.orEmpty().sumOf { it.code } % AVATAR_COLORS.size]
+}
+
+/**
+ * Avatar: foto redonda, o las iniciales sobre una forma expresiva que gira lento.
+ * [colorIndex] es el color elegido en Editar perfil (0 = automático por nombre).
+ */
 @Composable
-fun Avatar(name: String?, uri: String?, size: Dp = 40.dp, modifier: Modifier = Modifier) {
-    val tint = Color(avatarColors[name.orEmpty().sumOf { it.code } % avatarColors.size])
-    Box(modifier.size(size).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
-        Text(initials(name), color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.38f).sp)
+fun Avatar(
+    name: String?,
+    uri: String?,
+    size: Dp = 40.dp,
+    modifier: Modifier = Modifier,
+    colorIndex: Int? = null,
+    spin: Boolean = true,
+    reverse: Boolean = false,
+) {
+    val tint = avatarColor(name, colorIndex)
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
         if (!uri.isNullOrBlank()) {
+            Box(Modifier.size(size).clip(CircleShape).background(tint))
             AsyncImage(model = uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(CircleShape))
+        } else {
+            val spinDuration = 14_000 + (name.orEmpty().length % 5) * 2_000
+            Box(
+                Modifier.size(size)
+                    .then(if (spin) Modifier.slowSpin(spinDuration, reverse) else Modifier)
+                    .clip(ExprShapes.cookie)
+                    .background(tint),
+            )
+            Text(initials(name), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = (size.value * 0.36f).sp)
         }
     }
 }

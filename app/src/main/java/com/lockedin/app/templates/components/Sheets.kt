@@ -80,7 +80,7 @@ fun CreateActionModal(visible: Boolean, onClose: () -> Unit, onPublish: () -> Un
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = C.sheet,
         shape = RoundedCornerShape(topStart = R.sheet, topEnd = R.sheet),
-        scrimColor = Color.Black.copy(alpha = 0.7f),
+        scrimColor = Color.Black.copy(alpha = 0.32f),
         dragHandle = { SheetHandle() },
     ) {
         Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 12.dp)) {
@@ -132,7 +132,7 @@ fun AchievementShareModal(achievement: Achievement?, onClose: () -> Unit) {
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+            Modifier.fillMaxSize().background(C.bg).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -145,7 +145,7 @@ fun AchievementShareModal(achievement: Achievement?, onClose: () -> Unit) {
                         layer.record { this@drawWithContent.drawContent() }
                         drawLayer(layer)
                     }
-                    .card(R.post, Color(0xFF0D1009), Color(0xFF2F3820)),
+                    .card(R.post, C.accentDeep, C.line),
             ) {
                 Canvas(Modifier.matchParentSize()) {
                     val center = Offset(size.width * 0.85f, size.height * 0.08f)
@@ -155,17 +155,17 @@ fun AchievementShareModal(achievement: Achievement?, onClose: () -> Unit) {
                 Column(Modifier.matchParentSize().padding(22.dp), verticalArrangement = Arrangement.SpaceBetween) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LockedInLogo(28.dp)
-                        Text("LOCKED IN", color = C.white, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                        Text("LOCKED IN", color = C.text, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                     }
                     Column {
                         Eyebrow(achievement.kicker)
-                        Text(achievement.big, style = display(92.sp), color = C.white, maxLines = 1)
+                        Text(achievement.big, style = display(92.sp), color = C.text, maxLines = 1)
                         Text(achievement.bigLabel, color = C.accentText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(achievement.title, color = C.white, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                        Text(achievement.title, color = C.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
                         if (achievement.hashtag.isNotEmpty()) Text(achievement.hashtag, color = C.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(achievement.name, color = C.white, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(achievement.name, color = C.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text("Seis ejes. Un propósito.", color = C.muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -208,7 +208,7 @@ fun QuoteShareModal(quote: DailyQuote?, onClose: () -> Unit) {
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+            Modifier.fillMaxSize().background(C.bg).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -221,7 +221,7 @@ fun QuoteShareModal(quote: DailyQuote?, onClose: () -> Unit) {
                         layer.record { this@drawWithContent.drawContent() }
                         drawLayer(layer)
                     }
-                    .card(R.post, Color(0xFF0D1009), Color(0xFF2F3820)),
+                    .card(R.post, C.accentDeep, C.line),
             ) {
                 Canvas(Modifier.matchParentSize()) {
                     val center = Offset(size.width * 0.1f, size.height * 0.95f)
@@ -231,14 +231,14 @@ fun QuoteShareModal(quote: DailyQuote?, onClose: () -> Unit) {
                 Column(Modifier.matchParentSize().padding(22.dp), verticalArrangement = Arrangement.SpaceBetween) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LockedInLogo(28.dp)
-                        Text("LOCKED IN", color = C.white, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                        Text("LOCKED IN", color = C.text, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(quote.category.icon, contentDescription = null, tint = quote.category.tint, modifier = Modifier.size(16.dp))
                             Eyebrow("Frase de hoy · ${quote.category.label}", quote.category.tint)
                         }
-                        Text("“${quote.text}”", style = display(24.sp, FontWeight.SemiBold), color = C.white, lineHeight = 30.sp)
+                        Text("“${quote.text}”", style = display(24.sp, FontWeight.SemiBold), color = C.text, lineHeight = 30.sp)
                         if (quote.author.isNotEmpty()) Text(quote.author, color = C.accentText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

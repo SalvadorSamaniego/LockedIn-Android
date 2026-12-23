@@ -2,6 +2,26 @@ package com.lockedin.app.templates
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import com.lockedin.app.templates.components.bouncy
+import com.lockedin.app.templates.components.popOnChange
+import com.lockedin.app.templates.components.springClick
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -66,6 +86,7 @@ import com.lockedin.app.reminders.ReminderSync
 import com.lockedin.app.handlers.ModerationController
 import com.lockedin.app.templates.components.ActionSheet
 import com.lockedin.app.templates.components.AlertHost
+import com.lockedin.app.templates.components.ToastHost
 import com.lockedin.app.templates.components.Avatar
 import com.lockedin.app.templates.components.CreateActionModal
 import com.lockedin.app.templates.components.LockedInLogo
@@ -190,6 +211,7 @@ fun RootScreen(pendingChallengeId: String?, onChallengeOpened: () -> Unit) {
             else -> MainScaffold(pendingChallengeId, onChallengeOpened)
         }
         AlertHost()
+        ToastHost()
     }
 
     val uid = state.user?.uid
@@ -259,13 +281,14 @@ private fun MainScaffold(pendingChallengeId: String?, onChallengeOpened: () -> U
                     composable(Routes.RESUMEN) { WeeklySummaryScreen() }
                 }
             }
-            AnimatedVisibility(route in Routes.TABS, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
-                Box(
-                    Modifier.fillMaxWidth()
-                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to Color.Black))
-                        .navigationBarsPadding(),
-                ) {
-                    FloatingDock(route, onTab = nav::tab, onCreate = { createOpen = true })
+            AnimatedVisibility(
+                route in Routes.TABS,
+                enter = slideInVertically(bouncy()) { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                Box(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                    GlassTabBar(route, onTab = nav::tab, onCreate = { createOpen = true })
                 }
             }
         }
@@ -279,36 +302,74 @@ private fun MainScaffold(pendingChallengeId: String?, onChallengeOpened: () -> U
     }
 }
 
-/** Dock flotante: la pestaña activa se expande con su nombre; Crear es el candado LiN al centro, redondo. */
+/** Pestañas de la barra: el lugar 2 es Crear (no se selecciona, abre el menú de crear). */
+private enum class TabSlot(val route: String?, val label: String, val slot: Int) {
+    INICIO(Routes.INICIO, "Inicio", 0),
+    EXPLORAR(Routes.EXPLORAR, "Explorar", 1),
+    AVANCES(Routes.AVANCES, "Avances", 3),
+    PERFIL(Routes.PERFIL, "Perfil", 4),
+}
+
+/**
+ * Barra de vidrio flotante: cápsula blanca con 5 lugares (Inicio, Explorar, Crear, Avances, Perfil).
+ * La burbuja verde se desliza con resorte a la pestaña elegida y se estira al moverse; el ícono rebota.
+ */
 @Composable
-private fun FloatingDock(route: String?, onTab: (String) -> Unit, onCreate: () -> Unit) {
+private fun GlassTabBar(route: String?, onTab: (String) -> Unit, onCreate: () -> Unit) {
     val state by Session.state.collectAsStateWithLifecycle()
-    Row(
+    val active = TabSlot.entries.firstOrNull { it.route == route } ?: TabSlot.INICIO
+    val slot by animateFloatAsState(active.slot.toFloat(), spring(dampingRatio = 0.62f, stiffness = 380f), label = "lens")
+    val stretch = remember { Animatable(1f) }
+    LaunchedEffect(active) {
+        stretch.snapTo(1f)
+        stretch.animateTo(1.28f, tween(140))
+        stretch.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium))
+    }
+    BoxWithConstraints(
         Modifier
-            .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 6.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
             .fillMaxWidth()
-            .height(60.dp)
+            .height(64.dp)
+            .shadow(18.dp, CircleShape, ambientColor = Color(0x33000000), spotColor = Color(0x33000000))
             .clip(CircleShape)
-            .background(C.dock)
-            .border(1.dp, C.line, CircleShape)
-            .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(C.dock.copy(alpha = 0.94f))
+            .border(0.5.dp, Color.White, CircleShape)
+            .padding(horizontal = 4.dp),
     ) {
-        // El candado LiN siempre queda al centro: cada lado ocupa la misma mitad aunque una pestaña se expanda.
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            DockItem(route == Routes.INICIO, "Inicio", { onTab(Routes.INICIO) }) { tint -> Icon(Icons.Rounded.Home, null, tint = tint, modifier = Modifier.size(22.dp)) }
-            DockItem(route == Routes.EXPLORAR, "Explorar", { onTab(Routes.EXPLORAR) }) { tint -> Icon(Icons.Rounded.Search, null, tint = tint, modifier = Modifier.size(22.dp)) }
-        }
+        val slotWidth = maxWidth / 5
+        // Burbuja (lente) de la pestaña activa.
         Box(
-            Modifier.offset(y = (-18).dp).size(58.dp).clip(CircleShape).background(C.accent).border(4.dp, C.bg, CircleShape)
-                .clickable(role = Role.Button, onClick = onCreate).semantics { contentDescription = "Crear" },
-            contentAlignment = Alignment.Center,
-        ) { LockedInLogo(38.dp, Color.White) }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            DockItem(route == Routes.AVANCES, "Avances", { onTab(Routes.AVANCES) }) { tint -> Icon(Icons.Rounded.BarChart, null, tint = tint, modifier = Modifier.size(22.dp)) }
-            DockItem(route == Routes.PERFIL, "Perfil", { onTab(Routes.PERFIL) }) { tint ->
-                Box(Modifier.size(26.dp).border(2.dp, if (route == Routes.PERFIL) tint else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-                    Avatar(state.profile?.nombre, state.profile?.photoURL, 20.dp)
+            Modifier
+                .offset(x = slotWidth * slot)
+                .padding(vertical = 3.dp, horizontal = 2.dp)
+                .width(slotWidth - 4.dp)
+                .fillMaxHeight()
+                .graphicsLayer { scaleX = stretch.value; scaleY = 2f - stretch.value * 0.9f - 0.1f }
+                .clip(CircleShape)
+                .background(C.accent.copy(alpha = 0.13f))
+                .border(0.5.dp, C.accent.copy(alpha = 0.2f), CircleShape),
+        )
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            TabButton(TabSlot.INICIO, active, onTab) { tint -> Icon(Icons.Rounded.Home, null, tint = tint, modifier = Modifier.size(25.dp)) }
+            TabButton(TabSlot.EXPLORAR, active, onTab) { tint -> Icon(Icons.Rounded.Explore, null, tint = tint, modifier = Modifier.size(25.dp)) }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(CircleShape).springClick(onClick = onCreate).semantics { contentDescription = "Crear" },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Box(Modifier.size(30.dp).clip(CircleShape).background(C.accent), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Add, null, tint = C.white, modifier = Modifier.size(22.dp))
+                }
+                Text("Crear", color = C.text, fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 2.dp))
+            }
+            TabButton(TabSlot.AVANCES, active, onTab) { tint -> Icon(Icons.Rounded.BarChart, null, tint = tint, modifier = Modifier.size(25.dp)) }
+            TabButton(TabSlot.PERFIL, active, onTab) { _ ->
+                val on = active == TabSlot.PERFIL
+                Box(
+                    Modifier.size(28.dp).border(if (on) 1.5.dp else 0.dp, if (on) C.accent else Color.Transparent, CircleShape).padding(2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Avatar(state.profile?.nombre, state.profile?.photoURL, 24.dp, colorIndex = state.profile?.avatarColor, spin = false)
                 }
             }
         }
@@ -316,15 +377,21 @@ private fun FloatingDock(route: String?, onTab: (String) -> Unit, onCreate: () -
 }
 
 @Composable
-private fun DockItem(on: Boolean, label: String, onClick: () -> Unit, icon: @Composable (Color) -> Unit) {
-    val tint = if (on) C.accentText else C.muted
-    // Ancho fijo (sin texto que se expanda) para que el dock nunca se mueva al cambiar de pestaña.
-    Box(
-        Modifier.size(width = 56.dp, height = 44.dp).clip(CircleShape).background(if (on) C.accentDeep else Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick).semantics { contentDescription = label; selected = on },
-        contentAlignment = Alignment.Center,
+private fun RowScope.TabButton(tab: TabSlot, active: TabSlot, onTab: (String) -> Unit, icon: @Composable (Color) -> Unit) {
+    val on = tab == active
+    val tint by animateColorAsState(if (on) C.accent else C.text, label = "tint")
+    Column(
+        Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+            .springClick(role = Role.Tab) { tab.route?.let(onTab) }
+            .semantics { contentDescription = tab.label; selected = on },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        icon(tint)
+        Box(Modifier.popOnChange(on, peak = 1.2f, enabled = on)) { icon(tint) }
+        Text(
+            tab.label, color = tint, fontSize = 10.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 
@@ -342,7 +409,7 @@ fun ModerationSheet(controller: ModerationController) {
 @Composable
 fun ConfigErrorScreen(message: String) {
     Box(Modifier.fillMaxSize().background(C.bg).statusBarsPadding().navigationBarsPadding().padding(24.dp), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             LockedInLogo(64.dp)
             Text("No se pudo abrir Locked In", color = C.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(message, color = C.danger, fontSize = 14.sp)

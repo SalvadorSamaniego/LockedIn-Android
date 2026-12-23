@@ -1,5 +1,9 @@
 package com.lockedin.app.templates.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.getValue
+import com.lockedin.app.templates.theme.container
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +64,7 @@ import com.lockedin.app.templates.theme.tint
 @Composable
 fun PostArtwork(axis: Axis, stat: String, modifier: Modifier = Modifier) {
     val color = axis.tint
-    Box(modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF0B0D0A)).clearAndSetSemantics {}) {
+    Box(modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(20.dp)).background(axis.container).clearAndSetSemantics {}) {
         Canvas(Modifier.matchParentSize()) {
             val sx = size.width / 400f
             val sy = size.height / 220f
@@ -95,15 +99,16 @@ fun PostArtwork(axis: Axis, stat: String, modifier: Modifier = Modifier) {
 /** Botón de reacción en forma de pastilla con su contador. */
 @Composable
 private fun ReactionButton(icon: ImageVector, label: String, count: Int, on: Boolean = false, onClick: () -> Unit) {
-    val color = if (on) C.like else C.text
+    // Sin fondo; al dar apoyo el corazón se pone rojo y rebota.
+    val color by animateColorAsState(if (on) C.like else C.text, label = "reaction")
     Row(
-        Modifier.height(38.dp).clip(CircleShape).background(if (on) C.like.copy(alpha = 0.14f) else C.surface2)
-            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "$label: $count" }
-            .padding(horizontal = 14.dp),
+        Modifier.height(40.dp).clip(CircleShape)
+            .springClick(onClick = onClick).semantics { contentDescription = "$label: $count" }
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp).popOnChange(on, 1.4f, enabled = on))
         Text("$count", color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -151,13 +156,7 @@ fun PostCard(
                 }
             }
             if (!isMine) {
-                Box(
-                    Modifier.height(30.dp).clip(CircleShape).border(1.dp, if (isFollowing) C.line else C.accent, CircleShape)
-                        .clickable(role = Role.Button, onClick = onToggleFollow).padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(if (isFollowing) "Siguiendo" else "Seguir", color = if (isFollowing) C.muted else C.accentText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
+                FollowPill(isFollowing, onToggleFollow, height = 32.dp)
             }
             if (onMore != null) IconTap(Icons.Rounded.MoreHoriz, "Más opciones", onMore, tint = C.muted, size = 22.dp)
         }
@@ -165,7 +164,7 @@ fun PostCard(
         Text(post.text, color = C.text, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
 
         if (post.imageUrl.isNotBlank()) {
-            Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF101512))) {
+            Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(20.dp)).background(C.surface2)) {
                 AsyncImage(model = post.imageUrl, contentDescription = "Foto del logro", contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                 if (post.stat.isNotEmpty()) {
                     Text(post.stat, style = display(40.sp), color = C.white, modifier = Modifier.align(Alignment.BottomStart).padding(16.dp))
@@ -179,21 +178,21 @@ fun PostCard(
             ReactionButton(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Me gusta", post.likes, liked, onLike)
             ReactionButton(Icons.Rounded.ChatBubbleOutline, "Comentarios", post.comments) { nav.post(post.id) }
             Box(
-                Modifier.size(38.dp).clip(CircleShape).background(C.surface2)
-                    .clickable(role = Role.Button) { shareText(context, "${post.user} en Locked In (${post.eje}): ${post.text}") }
+                Modifier.size(40.dp).clip(CircleShape)
+                    .springClick { shareText(context, "${post.user} en Locked In (${post.eje}): ${post.text}") }
                     .semantics { contentDescription = "Compartir" },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.IosShare, contentDescription = null, tint = C.text, modifier = Modifier.size(17.dp)) }
             Spacer(Modifier.weight(1f))
             Row(
-                Modifier.height(38.dp).clip(CircleShape).background(C.accent)
-                    .clickable(role = Role.Button) { nav.publicar(eje = post.eje, reto = true) }
+                Modifier.height(38.dp).clip(CircleShape).background(C.accentDeep)
+                    .springClick { nav.publicar(eje = post.eje, reto = true) }
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = C.white, modifier = Modifier.size(17.dp))
-                Text("Retar", color = C.white, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = C.onSecondaryContainer, modifier = Modifier.size(17.dp))
+                Text("Retar", color = C.onSecondaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(0.dp))
         }

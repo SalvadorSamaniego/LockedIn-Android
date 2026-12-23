@@ -62,7 +62,7 @@ fun ExplorarScreen() {
     val challenges: ChallengesViewModel = viewModel(key = "explorar-retos")
 
     Column(Modifier.fillMaxSize()) {
-        Text("Explorar", style = display(22.sp), modifier = Modifier.padding(start = 16.dp, top = 10.dp))
+        Text("Explorar", style = display(28.sp), modifier = Modifier.padding(start = 16.dp, top = 10.dp))
         when (nav.explore) {
             ExploreSegment.COMUNIDADES -> SearchBox(communities.search, { communities.search = it }, "Buscar comunidades o hashtags", Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
             ExploreSegment.PERSONAS -> SearchBox(people.search, { people.search = it }, "Buscar personas por nombre", Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
@@ -147,21 +147,18 @@ private fun PeopleTab(vm: PeopleViewModel) {
             val me = p.uid == state.uid
             val following = p.uid in state.following
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(R.tile)).tap { nav.user(p.uid) }.padding(vertical = 8.dp),
+                Modifier.fillMaxWidth().springIn(index.coerceAtMost(8)).clip(RoundedCornerShape(R.tile)).tap { nav.user(p.uid) }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("${index + 1}", color = if (index < 3) C.accentText else C.faint, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(24.dp))
-                Avatar(p.nombre, p.photoURL, 44.dp)
+                Avatar(p.nombre, p.photoURL, 44.dp, colorIndex = p.avatarColor, reverse = index % 2 == 1)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(p.nombre, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${levelFor(p.puntos).name} · ${formatCount(p.puntos)} pts · ${effectiveStreak(p)} días", color = C.muted, fontSize = 12.sp)
                 }
                 if (!me) {
-                    PillButton(
-                        if (following) "Siguiendo" else "Seguir", { vm.follow(p.uid) },
-                        kind = if (following) PillKind.SECONDARY else PillKind.PRIMARY, height = 34.dp, full = false, loading = vm.busyUid == p.uid,
-                    )
+                    FollowPill(following, { if (vm.busyUid != p.uid) vm.follow(p.uid) })
                 }
             }
         }

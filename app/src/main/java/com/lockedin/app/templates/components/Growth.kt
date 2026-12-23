@@ -116,7 +116,7 @@ fun ShareCardDialog(
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+            Modifier.fillMaxSize().background(C.bg).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -129,7 +129,7 @@ fun ShareCardDialog(
                         layer.record { this@drawWithContent.drawContent() }
                         drawLayer(layer)
                     }
-                    .card(R.post, Color(0xFF0D1009), Color(0xFF2F3820)),
+                    .card(R.post, C.accentDeep, C.line),
                 content = card,
             )
             Column(Modifier.widthIn(max = 300.dp).fillMaxWidth().padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -161,7 +161,7 @@ fun ShareCardDialog(
 private fun ShareBrand() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         LockedInLogo(28.dp)
-        Text("LOCKED IN", color = C.white, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+        Text("LOCKED IN", color = C.text, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
     }
 }
 
@@ -206,12 +206,12 @@ fun StreakShareDialog(visible: Boolean, name: String, racha: Int, level: String,
                     Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = C.flame, modifier = Modifier.size(34.dp))
                 }
                 Column {
-                    Text("$racha", style = display(64.sp), color = C.white, lineHeight = 64.sp)
+                    Text("$racha", style = display(64.sp), color = C.text, lineHeight = 64.sp)
                     Text(if (racha == 1) "día de racha" else "días de racha", color = C.flame, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(name, color = C.white, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(name, color = C.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text("Nivel $level" + (best?.let { " · Fuerte en ${it.label}" } ?: ""), color = C.accentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 AxisLegend(percents)
             }
@@ -250,10 +250,10 @@ fun WeeklyShareDialog(visible: Boolean, summary: WeeklySummary, onClose: () -> U
             ShareBrand()
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Eyebrow("Mi semana · ${summary.range}", C.accentText)
-                Text("${summary.total}", style = display(64.sp), color = C.white, lineHeight = 64.sp)
+                Text("${summary.total}", style = display(64.sp), color = C.text, lineHeight = 64.sp)
                 Text("actividades en ${summary.activeDays} de 7 días", color = C.accentText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 if (star != null) {
-                    Text("Área estrella: ${star.label}", color = C.white, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                    Text("Área estrella: ${star.label}", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                 }
                 Text(summary.comparison, color = C.muted, fontSize = 12.sp)
             }
@@ -533,7 +533,7 @@ fun WeeklySummaryTeaser(summary: WeeklySummary, onOpen: () -> Unit, modifier: Mo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        IconCircle(Icons.Rounded.Insights, C.accentText, background = Color(0xFF2A331A))
+        IconCircle(Icons.Rounded.Insights, C.accentText, background = C.accentDeep)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Eyebrow("Tu semana · ${summary.range}")
             Text("${summary.total} actividades" + (summary.star?.let { " · Estrella: ${it.label}" } ?: ""), color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -623,7 +623,7 @@ private fun PostTile(post: com.lockedin.app.models.FeedPost, onClick: () -> Unit
             )
         } else {
             Column(
-                Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(axis.tint.copy(alpha = 0.35f), Color(0xFF0B0D0A)))).padding(8.dp),
+                Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(axis.tint.copy(alpha = 0.8f), axis.tint))).padding(8.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Icon(axis.icon, contentDescription = null, tint = axis.tint, modifier = Modifier.size(16.dp))

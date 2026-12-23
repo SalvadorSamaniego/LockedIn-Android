@@ -35,13 +35,13 @@ internal object Specs {
         setOf(
             "nombre", "email", "bio", "proposito", "photoURL", "racha", "rachaMax", "puntos", "ultimoDiaActivo",
             "comodinSemana", "retoDelDia", "pausaMes", "ejesFoco", "comunidades", "bienvenidaCompletada",
-            "enfoqueSesiones", "enfoqueMinutos", "ejes", "recordatorio", "pausa", "autoevaluacion", "habitos", "habitosHoy",
+            "enfoqueSesiones", "enfoqueMinutos", "ejes", "recordatorio", "pausa", "autoevaluacion", "habitos", "habitosHoy", "avatarColor",
         ),
         json = setOf("ejes", "recordatorio", "pausa", "autoevaluacion", "habitos", "habitosHoy"),
     )
     val profiles = TableSpec(
         "profiles",
-        setOf("nombre", "bio", "proposito", "photoURL", "racha", "rachaMax", "puntos", "ultimoDiaActivo", "comodinSemana", "comunidades", "ejes"),
+        setOf("nombre", "bio", "proposito", "photoURL", "racha", "rachaMax", "puntos", "ultimoDiaActivo", "comodinSemana", "comunidades", "ejes", "avatarColor"),
         json = setOf("ejes"),
     )
     val axisEntries = TableSpec("axisEntries", setOf("userId", "eje", "descripcion", "incremento", "docId"))

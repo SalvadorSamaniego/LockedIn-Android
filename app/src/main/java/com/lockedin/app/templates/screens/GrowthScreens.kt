@@ -210,7 +210,7 @@ fun WeeklySummaryScreen(vm: InsightsViewModel = viewModel()) {
     var sharing by remember { mutableStateOf(false) }
     LaunchedEffect(vm.loaded) { if (vm.loaded) vm.markSummarySeen() }
 
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
+    Column(Modifier.fillMaxSize().background(C.bg)) {
         StackHeader("Tu semana", { nav.back() }) {
             IconTap(Icons.Rounded.IosShare, "Compartir", { sharing = true }, size = 22.dp, modifier = Modifier.padding(end = 6.dp))
         }

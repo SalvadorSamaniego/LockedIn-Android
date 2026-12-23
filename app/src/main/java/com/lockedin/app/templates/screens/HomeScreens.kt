@@ -86,10 +86,10 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), insights: InsightsViewModel = vi
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(54.dp).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            LockedInLogo(30.dp)
-            Text("Locked In", style = display(20.sp), modifier = Modifier.padding(start = 8.dp).weight(1f))
+            // Como en el diseño: sin logo ni título en Inicio; solo racha y notificaciones a la derecha.
+            Spacer(Modifier.weight(1f))
             Row(
-                Modifier.height(30.dp).clip(CircleShape).background(C.surface2).clickable(role = Role.Button) { streakOpen = true }.padding(horizontal = 10.dp)
+                Modifier.height(34.dp).clip(CircleShape).background(Color(0xFFFFDCC4)).springClick { streakOpen = true }.padding(horizontal = 10.dp)
                     .semantics(mergeDescendants = true) { contentDescription = "Racha de $racha días" + if (paused) ", en pausa" else "" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -140,7 +140,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel(), insights: InsightsViewModel = vi
                             contentAlignment = Alignment.Center,
                         ) {
                             if (vm.savingDaily) CircularProgressIndicator(color = C.white, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                            else Icon(if (done) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = null, tint = C.white)
+                            else Icon(if (done) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = null, tint = if (done) C.accent else C.white)
                         }
                     }
                 }
@@ -445,7 +445,7 @@ private val NotificationType.badge: Color
     get() = when (this) {
         NotificationType.LIKE -> Color(0xFFFF3B4E)
         NotificationType.COMMENT -> Color(0xFF3B5BDB)
-        NotificationType.FOLLOW -> Color(0xFF6B7A38)
+        NotificationType.FOLLOW -> Color(0xFF2C6A27)
         NotificationType.CHALLENGE_JOIN -> Color(0xFF6C4BB8)
         NotificationType.CHALLENGE_PASS -> Color(0xFFB7791F)
     }

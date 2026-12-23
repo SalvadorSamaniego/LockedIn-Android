@@ -3,6 +3,20 @@ package com.lockedin.app.templates.components
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +77,49 @@ object Alerts {
 
     fun dismiss() {
         current = null
+    }
+
+    /** Aviso corto abajo de la pantalla ("Perfil actualizado"); se va solo. */
+    var toastText by mutableStateOf<String?>(null)
+        private set
+    var toastId by mutableStateOf(0)
+        private set
+
+    fun toast(text: String) {
+        toastText = text
+        toastId += 1
+    }
+
+    internal fun clearToast(id: Int) {
+        if (id == toastId) toastText = null
+    }
+}
+
+/** Muestra [Alerts.toast]: entra con resorte desde abajo y se va a los 2.6 s. */
+@Composable
+fun BoxScope.ToastHost() {
+    val text = Alerts.toastText
+    val id = Alerts.toastId
+    LaunchedEffect(id) {
+        if (text != null) {
+            kotlinx.coroutines.delay(2600)
+            Alerts.clearToast(id)
+        }
+    }
+    AnimatedVisibility(
+        visible = text != null,
+        enter = slideInVertically(bouncy()) { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut(),
+        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 110.dp),
+    ) {
+        Row(
+            Modifier.clip(CircleShape).background(C.photo).padding(horizontal = 18.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = C.primaryContainer, modifier = Modifier.size(20.dp))
+            Text(text ?: "", color = C.white, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 

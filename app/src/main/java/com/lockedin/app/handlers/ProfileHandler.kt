@@ -71,6 +71,8 @@ class ProfileViewModel : ViewModel() {
     var nombre by mutableStateOf("")
     var bio by mutableStateOf("")
     var proposito by mutableStateOf("")
+    /** 0 = automático; 1 a 5 = color elegido (ver AVATAR_COLORS). */
+    var avatarColor by mutableStateOf(0)
 
     val activityCounts: Map<Int, Int>
         get() = (postActivity.keys + axisActivity.keys).associateWith { (postActivity[it] ?: 0) + (axisActivity[it] ?: 0) }
@@ -131,6 +133,7 @@ class ProfileViewModel : ViewModel() {
         nombre = state.profile?.nombre?.ifEmpty { null } ?: state.user?.displayName.orEmpty()
         bio = state.profile?.bio.orEmpty()
         proposito = state.profile?.proposito.orEmpty()
+        avatarColor = state.profile?.avatarColor ?: 0
         editando = true
     }
 
@@ -143,7 +146,8 @@ class ProfileViewModel : ViewModel() {
         guardando = true
         viewModelScope.launch {
             try {
-                Users.updateProfileInfo(uid, nombre = nombre, bio = bio, proposito = proposito)
+                Users.updateProfileInfo(uid, nombre = nombre, bio = bio, proposito = proposito, avatarColor = avatarColor)
+                Alerts.toast("Perfil actualizado")
                 editando = false
             } catch (e: Exception) {
                 Alerts.show("No se pudo guardar", e.message ?: "Inténtalo de nuevo.")

@@ -1,5 +1,18 @@
 package com.lockedin.app.templates.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,6 +87,7 @@ import com.lockedin.app.templates.theme.C
 import com.lockedin.app.templates.theme.R
 import com.lockedin.app.templates.theme.T
 import com.lockedin.app.templates.theme.display
+import com.lockedin.app.templates.theme.container
 import com.lockedin.app.templates.theme.icon
 import com.lockedin.app.templates.theme.tint
 
@@ -134,11 +148,11 @@ fun PillButton(
 ) {
     val (bg, fg, border) = when (kind) {
         PillKind.PRIMARY -> Triple(C.accent, C.white, Color.Transparent)
-        PillKind.SECONDARY -> Triple(C.surface2, C.text, Color.Transparent)
+        PillKind.SECONDARY -> Triple(C.accentDeep, C.onSecondaryContainer, Color.Transparent)
         PillKind.OUTLINE -> Triple(Color.Transparent, C.text, C.line)
         PillKind.DANGER -> Triple(C.dangerFill, C.white, Color.Transparent)
         PillKind.GHOST -> Triple(Color.Transparent, C.muted, Color.Transparent)
-        PillKind.WHITE -> Triple(C.white, Color.Black, Color.Transparent)
+        PillKind.WHITE -> Triple(C.white, C.text, C.line)
     }
     val color = textColor ?: fg
     Row(
@@ -149,7 +163,7 @@ fun PillButton(
             .background(bg)
             .border(1.dp, border, CircleShape)
             .alpha(if (enabled) 1f else 0.45f)
-            .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick)
+            .springClick(enabled = enabled && !loading, onClick = onClick)
             .padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -174,20 +188,27 @@ fun Chip(
     iconTint: Color? = null,
     enabled: Boolean = true,
 ) {
+    // Elegida: verde claro con palomita que entra girando; sin elegir: contorno y su ícono.
+    val bg by animateColorAsState(if (selected) C.accentDeep else Color.Transparent, label = "chipBg")
     Row(
         modifier
+            .popOnChange(selected, peak = 1.08f, enabled = selected)
             .heightIn(min = 36.dp)
             .clip(CircleShape)
-            .background(if (selected) C.white else C.surface2)
+            .background(bg)
+            .border(1.dp, if (selected) Color.Transparent else C.line, CircleShape)
             .alpha(if (enabled) 1f else 0.45f)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .springClick(enabled = enabled, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = if (selected) Color.Black else (iconTint ?: C.text), modifier = Modifier.size(15.dp))
-        Text(label, color = if (selected) Color.Black else C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        when {
+            selected -> Icon(Icons.Rounded.Check, contentDescription = null, tint = C.onSecondaryContainer, modifier = Modifier.size(16.dp).turnOnChange(selected, 360f))
+            icon != null -> Icon(icon, contentDescription = null, tint = iconTint ?: C.text, modifier = Modifier.size(15.dp))
+        }
+        Text(label, color = if (selected) C.onSecondaryContainer else C.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -216,7 +237,7 @@ fun BoxScope.FloatingAddButton(text: String, onClick: () -> Unit) {
 @Composable
 fun AxisTag(axis: Axis, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(26.dp).clip(CircleShape).background(C.surface2).padding(horizontal = 10.dp),
+        modifier.height(28.dp).clip(CircleShape).background(axis.container).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -240,7 +261,7 @@ fun AxisRing(axis: Axis, percent: Int, size: Dp = 64.dp) {
             val stroke = 3.dp.toPx()
             val inset = stroke / 2
             val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
-            drawArc(Color(0xFF2A2A2A), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+            drawArc(C.surface2, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
             drawArc(axis.tint, -90f, 360f * percent.coerceIn(0, 100) / 100f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
         }
         IconCircle(axis.icon, axis.tint, size = size - 14.dp, iconSize = size * 0.3f)
@@ -249,7 +270,7 @@ fun AxisRing(axis: Axis, percent: Int, size: Dp = 64.dp) {
 
 /** Avatar al centro con los 6 ejes alrededor: cada segmento se llena según su %. */
 @Composable
-fun AxisWheel(name: String, photoURL: String, percents: Map<Axis, Int>, size: Dp = 168.dp, avatarSize: Dp = 104.dp) {
+fun AxisWheel(name: String, photoURL: String, percents: Map<Axis, Int>, size: Dp = 168.dp, avatarSize: Dp = 104.dp, colorIndex: Int? = null) {
     Box(Modifier.size(size).semantics { contentDescription = "Progreso de los 6 ejes" }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val stroke = 6.dp.toPx()
@@ -264,7 +285,7 @@ fun AxisWheel(name: String, photoURL: String, percents: Map<Axis, Int>, size: Dp
                 }
             }
         }
-        Avatar(name, photoURL, avatarSize)
+        Avatar(name, photoURL, avatarSize, colorIndex = colorIndex)
     }
 }
 
@@ -285,25 +306,48 @@ fun FieldBox(
     keyboardType: KeyboardType = KeyboardType.Text,
     enabled: Boolean = true,
 ) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    var shown by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(if (focused) C.accent else C.line, label = "fieldBorder")
+    val fieldBg by animateColorAsState(if (focused) C.white else C.surface, label = "fieldBg")
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        if (label.isNotEmpty()) FieldLabel(label)
+        if (label.isNotEmpty()) FieldLabel(label, color = if (focused) C.accent else C.muted)
         BasicTextField(
+            interactionSource = source,
             value = value,
             onValueChange = { onValueChange(if (limit != null) it.take(limit) else it) },
             singleLine = !multiline,
             enabled = enabled,
             textStyle = TextStyle(color = C.text, fontSize = 15.sp, lineHeight = 21.sp),
             cursorBrush = SolidColor(C.accentText),
-            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+            visualTransformation = if (password && !shown) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType),
-            modifier = Modifier.fillMaxWidth().heightIn(min = minHeight).card(R.input, C.surface2, C.line),
+            modifier = Modifier.fillMaxWidth().heightIn(min = minHeight)
+                .clip(RoundedCornerShape(R.input)).background(fieldBg)
+                .border(if (focused) 2.dp else 1.dp, borderColor, RoundedCornerShape(R.input)),
             decorationBox = { inner ->
-                Box(
-                    Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                    contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart,
-                ) {
-                    if (value.isEmpty()) Text(placeholder, color = C.faint, fontSize = 15.sp, lineHeight = 21.sp)
-                    inner()
+                Row(verticalAlignment = if (multiline) Alignment.Top else Alignment.CenterVertically) {
+                    Box(
+                        Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 15.dp),
+                        contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart,
+                    ) {
+                        if (value.isEmpty()) Text(placeholder, color = C.faint, fontSize = 15.sp, lineHeight = 21.sp)
+                        inner()
+                    }
+                    if (password) {
+                        // Ojo para mostrar u ocultar la contraseña; el ícono cambia con un giro.
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { shown = !shown }
+                                .semantics { contentDescription = if (shown) "Ocultar contraseña" else "Mostrar contraseña" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                if (shown) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, contentDescription = null,
+                                tint = if (shown) C.accent else C.muted, modifier = Modifier.size(22.dp).popOnChange(shown, 1.25f),
+                            )
+                        }
+                    }
                 }
             },
         )
@@ -314,8 +358,8 @@ fun FieldBox(
 }
 
 @Composable
-fun FieldLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
+fun FieldLabel(text: String, modifier: Modifier = Modifier, color: Color = C.muted) {
+    Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
 }
 
 @Composable
@@ -365,7 +409,7 @@ fun LiSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Bool
 @Composable
 fun CheckCircle(on: Boolean, size: Dp = 24.dp) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(if (on) C.accent else Color.Transparent)
+        Modifier.size(size).popOnChange(on, 1.2f, enabled = on).clip(CircleShape).background(if (on) C.accent else Color.Transparent)
             .border(1.5.dp, if (on) C.accent else C.checkOff, CircleShape),
         contentAlignment = Alignment.Center,
     ) { if (on) Icon(Icons.Rounded.Check, contentDescription = null, tint = C.white, modifier = Modifier.size(size * 0.6f)) }
@@ -374,8 +418,13 @@ fun CheckCircle(on: Boolean, size: Dp = 24.dp) {
 /** Botón de opción única. */
 @Composable
 fun RadioDot(on: Boolean) {
-    Box(Modifier.size(22.dp).border(1.5.dp, if (on) C.accentText else C.checkOff, CircleShape), contentAlignment = Alignment.Center) {
-        if (on) Box(Modifier.size(12.dp).clip(CircleShape).background(C.accentText))
+    val dot by animateFloatAsState(if (on) 1f else 0f, bouncy(), label = "radio")
+    val ring by animateColorAsState(if (on) C.accentText else C.checkOff, label = "ring")
+    Box(
+        Modifier.size(22.dp).graphicsLayer { val s = 1f + dot * 0.08f; scaleX = s; scaleY = s }.border(2.dp, ring, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(12.dp).graphicsLayer { scaleX = dot; scaleY = dot }.clip(CircleShape).background(C.accentText))
     }
 }
 
@@ -393,9 +442,9 @@ fun <T> UnderlineTabs(options: List<T>, selected: T, label: (T) -> String, onSel
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
-                        Text(label(option), color = if (on) C.text else C.faint, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                        Text(label(option), color = if (on) C.accentText else C.muted, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
                     }
-                    Box(Modifier.fillMaxWidth().height(1.5.dp).background(if (on) C.text else Color.Transparent))
+                    Box(Modifier.padding(horizontal = 18.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(if (on) C.accent else Color.Transparent))
                 }
             }
         }
@@ -465,12 +514,22 @@ fun Loading(modifier: Modifier = Modifier) {
 fun StackHeader(title: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
     Column {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTap(Icons.Rounded.ChevronLeft, "Volver", onBack, size = 28.dp)
+            BackCircle(onBack)
+            Spacer(Modifier.width(10.dp))
             Text(title, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             trailing()
         }
         Divider()
     }
+}
+
+/** Botón de regresar: círculo verde claro con flecha (Material 3 Expressive). */
+@Composable
+fun BackCircle(onBack: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(C.accentDeep).springClick(onClick = onBack).semantics { contentDescription = "Volver" },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = C.onSecondaryContainer, modifier = Modifier.size(22.dp)) }
 }
 
 /** Hoja inferior de formulario: eyebrow, título y cerrar (nueva meta, crear reto, registrar avance). */
@@ -516,4 +575,29 @@ fun FormSheet(
 @Composable
 fun SheetHandle() {
     Box(Modifier.padding(top = 10.dp, bottom = 12.dp).width(40.dp).height(4.dp).background(C.checkOff, CircleShape))
+}
+
+/**
+ * Seguir / Siguiendo: "Seguir" en verde claro; "Siguiendo" con contorno y palomita.
+ * Rebota al tocarlo y la palomita entra girando.
+ */
+@Composable
+fun FollowPill(following: Boolean, onClick: () -> Unit, height: Dp = 34.dp, modifier: Modifier = Modifier) {
+    val bg by animateColorAsState(if (following) Color.Transparent else C.accentDeep, label = "followBg")
+    Row(
+        modifier
+            .popOnChange(following, 1.1f)
+            .height(height)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, if (following) C.faint else Color.Transparent, CircleShape)
+            .springClick(onClick = onClick)
+            .semantics { selected = following }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        if (following) Icon(Icons.Rounded.Check, contentDescription = null, tint = C.text, modifier = Modifier.size(16.dp).turnOnChange(following, 360f))
+        Text(if (following) "Siguiendo" else "Seguir", color = if (following) C.text else C.onSecondaryContainer, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
 }

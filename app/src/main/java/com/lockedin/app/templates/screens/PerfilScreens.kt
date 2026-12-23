@@ -72,19 +72,20 @@ private fun ProfileHero(
     purposeLabel: String,
     percents: Map<Axis, Int>,
     stats: List<Pair<String, String>>,
+    colorIndex: Int? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     Column(
         Modifier.fillMaxWidth()
-            .drawBehind { drawRect(Brush.radialGradient(listOf(Color(0xFF161B0E), Color.Black), center = Offset(size.width / 2, 0f), radius = size.maxDimension * 0.7f)) }
+            .drawBehind { drawRect(Brush.radialGradient(listOf(C.accentDeep, C.bg), center = Offset(size.width / 2, 0f), radius = size.maxDimension * 0.7f)) }
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(contentAlignment = Alignment.BottomCenter) {
-            AxisWheel(name, photoURL, percents)
+            AxisWheel(name, photoURL, percents, colorIndex = colorIndex)
             Row(
-                Modifier.offset(y = 2.dp).height(26.dp).clip(CircleShape).background(Color.Black).border(1.dp, C.line, CircleShape).padding(horizontal = 10.dp),
+                Modifier.offset(y = 2.dp).height(26.dp).clip(CircleShape).background(C.white).border(1.dp, C.line, CircleShape).padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -118,10 +119,13 @@ private fun ProfileHero(
             }
             Text("“$purpose”", style = display(18.sp, FontWeight.SemiBold), textAlign = TextAlign.Center)
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(R.card)).border(1.dp, C.line, RoundedCornerShape(R.card)).height(IntrinsicSize.Min)) {
+        // Indicadores en píldoras bien redondeadas, cada una con su entrada escalonada.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             stats.forEachIndexed { index, (value, label) ->
-                if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(C.line))
-                Column(Modifier.weight(1f).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(
+                    Modifier.weight(1f).springIn(index + 2).clip(RoundedCornerShape(32.dp)).background(C.surface).padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(value, style = display(20.sp))
                     Text(label, color = C.muted, fontSize = 12.sp)
                 }
@@ -171,6 +175,7 @@ fun PerfilScreen(vm: ProfileViewModel = viewModel()) {
     var assessSaving by remember { mutableStateOf(false) }
     var badgeOpen by remember { mutableStateOf<Badge?>(null) }
     var celebrate by remember { mutableStateOf(false) }
+    var gearTurns by remember { mutableStateOf(0) }
     val badgeStats = BadgeStats(
         rachaMax = rachaMax,
         posts = vm.myPosts.size,
@@ -197,22 +202,33 @@ fun PerfilScreen(vm: ProfileViewModel = viewModel()) {
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Mi perfil", color = C.muted, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Perfil", style = display(24.sp), modifier = Modifier.weight(1f))
             IconTap(Icons.Rounded.NotificationsNone, "Notificaciones", { nav.notifications() })
-            IconTap(Icons.Rounded.Settings, "Ajustes", { nav.ajustes() })
+            // El engranaje da medio giro con resorte y abre Ajustes.
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).springClick {
+                    gearTurns += 1
+                    scope.launch {
+                        kotlinx.coroutines.delay(220)
+                        nav.ajustes()
+                    }
+                }.semantics { contentDescription = "Ajustes" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Settings, contentDescription = null, tint = C.text, modifier = Modifier.size(24.dp).turnOnChange(gearTurns))
+            }
         }
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                if (vm.editando) {
-                    EditCard(vm)
-                } else {
+                run {
                     ProfileHero(
                         name = name, handle = handle, photoURL = profile?.photoURL.orEmpty(), points = points, streak = racha,
                         bio = profile?.bio?.trim().orEmpty(), purpose = purpose.ifEmpty { DEFAULT_PURPOSE }, purposeLabel = "Mi propósito · El centro",
                         percents = percents,
                         stats = listOf(formatCount(vm.myPosts.size) to "Logros", formatCount(vm.followers) to "Seguidores", formatCount(state.following.size) to "Siguiendo"),
+                        colorIndex = profile?.avatarColor,
                     ) {
-                        PillButton("Editar perfil", vm::startEditing, Modifier.weight(1f), height = 44.dp)
+                        PillButton("Editar perfil", vm::startEditing, Modifier.weight(1f), height = 50.dp)
                         PillButton(
                             "Compartir",
                             { shareOpen = true },
@@ -261,7 +277,7 @@ fun PerfilScreen(vm: ProfileViewModel = viewModel()) {
                     Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatCard(Icons.Rounded.LocalFireDepartment, C.flame, "$racha", "Días de racha · récord $rachaMax")
                         StatCard(Icons.Rounded.TrackChanges, C.accentText, "${vm.goalsDone}", "Metas cumplidas")
-                        StatCard(Icons.Rounded.Bolt, Color(0xFF7F95C6), "${vm.challengesDone}", "Retos ganados")
+                        StatCard(Icons.Rounded.Bolt, C.navyText, "${vm.challengesDone}", "Retos ganados")
                     }
                     Text("Insignias", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
                     Text("${earned.size} de ${Badge.entries.size} · toca una para ver cómo se gana", style = T.muted)
@@ -311,21 +327,45 @@ fun PerfilScreen(vm: ProfileViewModel = viewModel()) {
         }
     }
     BadgeDetailSheet(badgeOpen, badgeStats, celebrate) { badgeOpen = null; celebrate = false }
+    EditProfileSheet(vm, profile?.photoURL.orEmpty())
 }
 
+/**
+ * Editar perfil en una hoja inferior: vista previa del avatar, 5 colores, nombre, bio y propósito.
+ * Guardar escribe en Appwrite (users) y la copia pública se actualiza sola.
+ */
 @Composable
-private fun EditCard(vm: ProfileViewModel) {
-    Column(Modifier.padding(16.dp).fillMaxWidth().card().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Eyebrow("Mi perfil")
-            Text("Editar perfil", style = display(24.sp))
+private fun EditProfileSheet(vm: ProfileViewModel, photoURL: String) {
+    FormSheet(vm.editando, vm::cancelEditing, eyebrow = "Mi perfil", title = "Editar perfil") {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.popOnChange(vm.avatarColor, 1.12f)) {
+                Avatar(vm.nombre.ifBlank { "?" }, photoURL, 88.dp, colorIndex = vm.avatarColor)
+            }
+            if (photoURL.isNotBlank()) Text("Tu foto se muestra encima del color.", style = T.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.semantics { contentDescription = "Color del avatar" }) {
+                AVATAR_COLORS.forEachIndexed { i, color ->
+                    val index = i + 1
+                    val on = vm.avatarColor == index
+                    Box(
+                        Modifier.size(42.dp).popOnChange(on, 1.25f, enabled = on)
+                            .border(if (on) 2.5.dp else 0.dp, if (on) color else Color.Transparent, CircleShape)
+                            .padding(if (on) 4.dp else 0.dp)
+                            .clip(CircleShape).background(color)
+                            .springClick { vm.avatarColor = index }
+                            .semantics { contentDescription = "Color ${i + 1}"; selected = on },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (on) Icon(Icons.Rounded.Check, contentDescription = null, tint = C.white, modifier = Modifier.size(18.dp).turnOnChange(on, 360f))
+                    }
+                }
+            }
         }
         FieldBox("Nombre", vm.nombre, { vm.nombre = it }, "Tu nombre", limit = 40)
         FieldBox("Bio", vm.bio, { vm.bio = it }, "Quién eres en una línea", multiline = true, minHeight = 80.dp, limit = 160)
         FieldBox("Mi propósito · El centro", vm.proposito, { vm.proposito = it }, DEFAULT_PURPOSE, multiline = true, minHeight = 80.dp, limit = 120)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("Cancelar", vm::cancelEditing, Modifier.weight(1f), kind = PillKind.SECONDARY, height = 46.dp, enabled = !vm.guardando)
-            PillButton("Guardar", vm::save, Modifier.weight(1f), height = 46.dp, loading = vm.guardando, enabled = vm.nombre.isNotBlank())
+            PillButton("Cancelar", vm::cancelEditing, Modifier.weight(1f), kind = PillKind.SECONDARY, height = 50.dp, enabled = !vm.guardando)
+            PillButton("Guardar", vm::save, Modifier.weight(1f), height = 50.dp, loading = vm.guardando, enabled = vm.nombre.isNotBlank())
         }
     }
 }
@@ -425,7 +465,7 @@ fun UserProfileScreen(uid: String) {
             vm.missing -> EmptyText("Este perfil todavía no está disponible. Aparecerá cuando esta persona vuelva a abrir la app.")
             profile == null -> Loading()
             isBlocked -> Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(name, profile.photoURL, 80.dp)
+                Avatar(name, profile.photoURL, 80.dp, colorIndex = profile.avatarColor)
                 Text(name, style = display(22.sp))
                 Text("Bloqueaste a esta persona. No verás su contenido.", style = T.muted, textAlign = TextAlign.Center)
                 PillButton("Desbloquear", { moderation.unblock(Target(uid, name)) }, kind = PillKind.SECONDARY, height = 44.dp, full = false)
@@ -439,6 +479,7 @@ fun UserProfileScreen(uid: String) {
                             name = name, handle = handleFrom(name), photoURL = profile.photoURL, points = profile.puntos, streak = effectiveStreak(profile),
                             bio = profile.bio.trim(), purpose = purpose.ifEmpty { DEFAULT_PURPOSE }, purposeLabel = "Su propósito", percents = percents,
                             stats = listOf(formatCount(posts.size) to "Logros", formatCount(vm.followers) to "Seguidores", formatCount(profile.puntos) to "Puntos"),
+                            colorIndex = profile.avatarColor,
                         ) {
                             PillButton(
                                 if (isFollowing) "Siguiendo" else "Seguir", vm::follow, Modifier.weight(1f),
@@ -609,7 +650,7 @@ fun AjustesScreen(vm: SettingsViewModel = viewModel()) {
             PillButton("Cerrar sesión", vm::logout, kind = PillKind.SECONDARY, icon = Icons.AutoMirrored.Rounded.Logout)
 
             if (vm.deleteOpen) {
-                Column(Modifier.fillMaxWidth().card(R.card, C.surface, Color(0xFF4A2226)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth().card(R.card, C.surface, C.danger.copy(alpha = 0.35f)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = C.danger, modifier = Modifier.size(20.dp))
                         Text("Eliminar cuenta", color = C.danger, fontSize = 15.sp, fontWeight = FontWeight.Bold)

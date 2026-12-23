@@ -52,48 +52,143 @@ import com.lockedin.app.templates.ProgressSegment
 import com.lockedin.app.templates.components.*
 import com.lockedin.app.templates.theme.*
 
+/** Forma expresiva de cada eje (las mismas del canvas). */
+private val Axis.shape: ExpressiveShape
+    get() = when (this) {
+        Axis.FISICO -> ExprShapes.cookie
+        Axis.MENTAL -> ExprShapes.flower
+        Axis.SOCIAL -> ExprShapes.clover
+        Axis.PROFESIONAL -> ExprShapes.gem
+        Axis.FINANCIERO -> ExprShapes.sunny
+        Axis.ESPIRITUAL -> ExprShapes.puffy
+    }
+
+/** "LOCKED IN" con el candado verde. */
+@Composable
+private fun Wordmark(size: Int = 30) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((size * 0.2f).dp)) {
+        Text("LOCKED IN", style = display(size.sp), letterSpacing = (-0.5).sp)
+        Icon(Icons.Rounded.Lock, contentDescription = null, tint = C.accent, modifier = Modifier.size((size * 0.85f).dp))
+    }
+}
+
+/**
+ * Los 6 ejes alrededor del propósito: cada forma aparece con rebote, flota y gira lento.
+ * Posiciones en dp desde el centro (x, y, tamaño), como en el canvas.
+ */
+@Composable
+private fun AxesHero(compact: Boolean) {
+    val k = if (compact) 0.8f else 1f
+    val height = if (compact) 150.dp else 190.dp
+    val spots = listOf(
+        Triple(Axis.FISICO, -92f to -38f, 56f),
+        Triple(Axis.MENTAL, 92f to -40f, 56f),
+        Triple(Axis.SOCIAL, -118f to 36f, 50f),
+        Triple(Axis.PROFESIONAL, 118f to 34f, 50f),
+        Triple(Axis.FINANCIERO, -52f to 66f, 46f),
+        Triple(Axis.ESPIRITUAL, 54f to 68f, 46f),
+    )
+    Box(Modifier.fillMaxWidth().height(height).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        // Propósito al centro.
+        HeroShape(0, 0f, 0f, 76f, C.accent, ExprShapes.cookie, Icons.Rounded.TrackChanges, C.white)
+        spots.forEachIndexed { i, (axis, pos, size) ->
+            HeroShape(i + 1, pos.first, pos.second * k, size, axis.container, axis.shape, axis.icon, axis.tint)
+        }
+    }
+}
+
+@Composable
+private fun HeroShape(index: Int, x: Float, y: Float, size: Float, color: Color, shape: ExpressiveShape, icon: ImageVector, tint: Color) {
+    Box(
+        Modifier.offset(x.dp, y.dp).size(size.dp).springIn(index + 1, fromScale = 0.3f).floating(delayMs = index * 350),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.matchParentSize().slowSpin(16_000 + index * 2_000, reverse = index % 2 == 1).clip(shape).background(color))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size((size * 0.42f).dp))
+    }
+}
+
 @Composable
 fun LoginScreen(vm: LoginViewModel = viewModel()) {
+    var accepted by rememberSaveable { mutableStateOf(false) }
+    val registering = vm.isRegistering
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(if (vm.isRegistering) 22.dp else 28.dp),
+        Modifier.fillMaxSize().background(C.bg).statusBarsPadding().navigationBarsPadding().imePadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(96.dp).clip(CircleShape).background(C.surface).border(1.dp, C.line, CircleShape), contentAlignment = Alignment.Center) {
-                LockedInLogo(72.dp)
+        // Encabezado: en Regístrate hay flecha para volver a Entrar.
+        Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).springIn(0), contentAlignment = Alignment.Center) {
+            if (registering) {
+                Box(Modifier.align(Alignment.CenterStart)) { BackCircle(vm::toggleMode) }
+                Wordmark(22)
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 12.dp)) {
+                    Wordmark(30)
+                    Text("COMPROMETIDO CON TU SIGUIENTE NIVEL", color = C.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, textAlign = TextAlign.Center)
+                }
             }
-            Text("LOCKED IN", style = display(22.sp), letterSpacing = 6.sp)
-            Text("COMPROMETIDO CON TU SIGUIENTE NIVEL", color = C.faint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, textAlign = TextAlign.Center)
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Eyebrow(if (vm.isRegistering) "Empieza hoy" else "Bienvenido de nuevo")
-            Text(if (vm.isRegistering) "Crea tu cuenta." else "Vuelve a enfocarte.", style = display(30.sp))
-            Text("Tu propósito al centro. Seis ejes en movimiento.", color = C.muted, fontSize = 14.sp)
+        AxesHero(compact = registering)
+
+        AnimatedContent(registering, transitionSpec = { (fadeIn() + slideInVertically { it / 3 }) togetherWith fadeOut() }, label = "authTitle") { reg ->
+            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (reg) "Empieza hoy" else "Bienvenido de nuevo", color = C.accentText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(if (reg) "Crea tu cuenta." else "Vuelve a enfocarte.", style = display(34.sp))
+                Text("Tu propósito al centro. Seis ejes en movimiento.", color = C.muted, fontSize = 15.sp)
+            }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (vm.isRegistering) FieldBox("Nombre", vm.name, { vm.name = it }, "Tu nombre")
-            FieldBox("Email", vm.email, { vm.email = it }, "tu@email.com", keyboardType = KeyboardType.Email)
-            FieldBox("Contraseña", vm.password, { vm.password = it }, "••••••••", password = true)
-            if (vm.isRegistering) FieldBox("Confirmar contraseña", vm.confirmPassword, { vm.confirmPassword = it }, "••••••••", password = true)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AnimatedVisibility(registering, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                FieldBox("Nombre", vm.name, { vm.name = it }, "Tu nombre")
+            }
+            FieldBox("Email", vm.email, { vm.email = it }, "tu@correo.com", keyboardType = KeyboardType.Email, modifier = Modifier.springIn(3))
+            FieldBox("Contraseña", vm.password, { vm.password = it }, if (registering) "Mínimo 8 caracteres" else "Tu contraseña", password = true, modifier = Modifier.springIn(4))
+            AnimatedVisibility(registering, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                FieldBox("Confirmar contraseña", vm.confirmPassword, { vm.confirmPassword = it }, "Repite tu contraseña", password = true)
+            }
         }
 
-        if (vm.error.isNotEmpty()) Text(vm.error, color = C.danger, fontSize = 13.sp)
+        AnimatedVisibility(registering, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            // Términos: el botón Crear cuenta se activa al aceptarlos.
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(R.tile)).clickable(role = Role.Checkbox) { accepted = !accepted }
+                    .semantics { selected = accepted }.padding(vertical = 6.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CheckCircle(accepted, 24.dp)
+                Text(
+                    buildAnnotatedString {
+                        append("Acepto los ")
+                        withStyle(SpanStyle(color = C.accentText, fontWeight = FontWeight.Bold)) { append("términos") }
+                        append(" y el ")
+                        withStyle(SpanStyle(color = C.accentText, fontWeight = FontWeight.Bold)) { append("aviso de privacidad") }
+                    },
+                    color = C.muted, fontSize = 14.sp,
+                )
+            }
+        }
 
-        PillButton(if (vm.isRegistering) "Crear cuenta" else "Entrar", vm::submit, height = 52.dp, loading = vm.submitting)
+        AnimatedVisibility(vm.error.isNotEmpty()) { Text(vm.error, color = C.danger, fontSize = 13.sp) }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-            Text(if (vm.isRegistering) "¿Ya tienes una cuenta?" else "¿Nuevo en Locked In?", color = C.muted, fontSize = 14.sp)
+        PillButton(
+            if (registering) "Crear cuenta" else "Entrar", vm::submit, height = 56.dp, loading = vm.submitting,
+            enabled = !registering || accepted, icon = Icons.AutoMirrored.Rounded.ArrowForward, modifier = Modifier.springIn(5),
+        )
+
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+            Text(if (registering) "¿Ya tienes una cuenta?" else "¿Nuevo en Locked In?", color = C.muted, fontSize = 15.sp)
             Text(
-                if (vm.isRegistering) "Entrar" else "Crear cuenta", color = C.accentText, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                if (registering) "Entrar" else "Crear cuenta", color = C.accentText, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.tap(onClick = vm::toggleMode),
             )
         }
         Text(
-            "SEIS EJES. UN PROPÓSITO. TODOS LOS DÍAS.", color = C.faint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            "SEIS EJES. UN PROPÓSITO. TODOS LOS DÍAS.", color = C.faint, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
     }
 }

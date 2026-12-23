@@ -104,7 +104,7 @@ private fun GoalsTab(vm: GoalsViewModel) {
             item { HeaderRow("Un paso a la vez", "Mis Metas", "Nueva meta") { vm.createOpen = true } }
             item {
                 Row(Modifier.fillMaxWidth().card().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconCircle(Icons.Rounded.LocalFireDepartment, C.flame, background = Color(0xFF2A1E12))
+                    IconCircle(Icons.Rounded.LocalFireDepartment, C.flame, background = Color(0xFFFFDCC4))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Racha activa", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -158,12 +158,12 @@ private fun GoalsTab(vm: GoalsViewModel) {
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
         ) {
             Row(
-                Modifier.height(44.dp).clip(CircleShape).background(C.accentText).padding(horizontal = 18.dp),
+                Modifier.height(44.dp).clip(CircleShape).background(C.primaryContainer).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
-                Text("¡Paso completado! +5 pts", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = C.onPrimaryContainer, modifier = Modifier.size(18.dp))
+                Text("¡Paso completado! +5 pts", color = C.onPrimaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

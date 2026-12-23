@@ -44,6 +44,8 @@ data class UserProfile(
     val habitos: Map<String, List<Habit>> = emptyMap(),
     /** Qué hábitos palomeó y en qué día; si no es hoy, todo cuenta como pendiente. */
     val habitosHoy: HabitDay = HabitDay("", emptyMap()),
+    /** Color del avatar elegido en Editar perfil: 1 a 5, o 0 = automático. */
+    val avatarColor: Int = 0,
 ) : StreakFields {
     fun habits(axis: Axis): List<Habit> = habitos[axis.key].orEmpty()
 
@@ -128,6 +130,7 @@ data class PublicProfile(
     val photoURL: String,
     val comunidades: List<String>,
     override val comodinSemana: String,
+    val avatarColor: Int = 0,
 ) : StreakFields {
     fun pct(axis: Axis): Int = ejes[axis.key] ?: 0
 }
@@ -176,6 +179,7 @@ fun mapUserProfile(data: Map<String, Any?>): UserProfile {
         createdAtMs = data.millis("createdAt"),
         habitos = mapHabits(data),
         habitosHoy = mapHabitDay(data),
+        avatarColor = data.int("avatarColor"),
     )
 }
 
@@ -192,6 +196,7 @@ fun mapPublicProfile(uid: String, data: Map<String, Any?>): PublicProfile = Publ
     photoURL = data.str("photoURL"),
     comunidades = data.strings("comunidades"),
     comodinSemana = data.str("comodinSemana"),
+    avatarColor = data.int("avatarColor"),
 )
 
 /** Campos que se copian a `profiles/{uid}` (deben coincidir con el hasOnly de las reglas). */
@@ -207,6 +212,7 @@ fun toPublicProfileData(p: UserProfile): Map<String, Any> = mapOf(
     "photoURL" to p.photoURL,
     "comunidades" to p.comunidades,
     "comodinSemana" to p.comodinSemana,
+    "avatarColor" to p.avatarColor,
 )
 
 /** Usuarios nuevos (false) y cuentas viejas sin propósito ven la bienvenida. */
@@ -318,8 +324,9 @@ object Users {
             putAll(nextStreak(streakData(data)))
         }
 
-    suspend fun updateProfileInfo(uid: String, nombre: String? = null, bio: String? = null, proposito: String? = null) {
+    suspend fun updateProfileInfo(uid: String, nombre: String? = null, bio: String? = null, proposito: String? = null, avatarColor: Int? = null) {
         val clean = mutableMapOf<String, Any>()
+        avatarColor?.let { clean["avatarColor"] = it.coerceIn(0, 5) }
         nombre?.let { clean["nombre"] = it.trim().take(40) }
         bio?.let { clean["bio"] = it.trim().take(160) }
         proposito?.let { clean["proposito"] = it.trim().take(120) }

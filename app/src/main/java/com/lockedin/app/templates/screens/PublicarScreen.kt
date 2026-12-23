@@ -65,8 +65,8 @@ fun PublicarScreen(eje: String, reto: Boolean, comunidad: String) {
 
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTap(Icons.Rounded.Close, "Cancelar", { nav.back() })
-            Text("Nuevo logro", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            BackCircle { nav.back() }
+            Text("Nuevo logro", style = display(20.sp), modifier = Modifier.padding(start = 12.dp).weight(1f))
             Box(
                 Modifier.heightIn(min = 44.dp).widthIn(min = 72.dp).clip(CircleShape)
                     .clickable(enabled = vm.ready && !vm.publicando, role = Role.Button) { vm.publish(context) { nav.back() } },
@@ -80,7 +80,7 @@ fun PublicarScreen(eje: String, reto: Boolean, comunidad: String) {
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(name, state.profile?.photoURL, 40.dp)
+                Avatar(name, state.profile?.photoURL, 40.dp, colorIndex = state.profile?.avatarColor)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(name, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     BasicTextField(
@@ -103,11 +103,14 @@ fun PublicarScreen(eje: String, reto: Boolean, comunidad: String) {
             PublishSection("¿A qué eje pertenece?") { AxisPicker(vm.eje) { vm.eje = it } }
 
             PublishSection("¿Quién puede verlo?") {
-                Column {
-                    Visibility.entries.forEach { v ->
-                        Divider()
+                // Opciones con animación: la elegida se rellena de verde claro y su ícono rebota con un giro.
+                Column(Modifier.clip(RoundedCornerShape(R.card)).background(C.surface).padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Visibility.entries.forEachIndexed { i, v ->
+                        val on = vm.visibility == v
+                        val rowBg by androidx.compose.animation.animateColorAsState(if (on) C.accentDeep else Color.Transparent, label = "visBg")
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp).tap { vm.visibility = v }.semantics { selected = vm.visibility == v },
+                            Modifier.fillMaxWidth().springIn(i + 1).heightIn(min = 60.dp).clip(RoundedCornerShape(R.tile)).background(rowBg)
+                                .tap { vm.visibility = v }.semantics { selected = on }.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
@@ -117,13 +120,14 @@ fun PublicarScreen(eje: String, reto: Boolean, comunidad: String) {
                                     Visibility.AMIGOS -> Icons.Rounded.Group
                                     Visibility.SOLO_YO -> Icons.Rounded.Lock
                                 },
-                                contentDescription = null, tint = C.text, modifier = Modifier.size(22.dp),
+                                contentDescription = null, tint = if (on) C.accent else C.muted,
+                                modifier = Modifier.size(22.dp).popOnChange(on, 1.3f, enabled = on).turnOnChange(on, if (on) 360f else 0f),
                             )
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(v.label, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(v.label, color = C.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold)
                                 Text(v.sub, style = T.muted)
                             }
-                            RadioDot(vm.visibility == v)
+                            RadioDot(on)
                         }
                     }
                 }
@@ -190,5 +194,5 @@ private fun PublishSection(title: String, content: @Composable ColumnScope.() ->
 /** Borde punteado del área para subir foto. */
 private fun Modifier.dashedBorder(show: Boolean): Modifier = if (!show) this else drawBehind {
     val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f)))
-    drawRoundRect(Color(0xFF3A3A3A), style = stroke, cornerRadius = androidx.compose.ui.geometry.CornerRadius(R.card.toPx()))
+    drawRoundRect(C.faint, style = stroke, cornerRadius = androidx.compose.ui.geometry.CornerRadius(R.card.toPx()))
 }
